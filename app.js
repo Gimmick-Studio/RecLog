@@ -289,11 +289,12 @@ form.addEventListener('submit', (ev) => {
   store.set('learned', learned);
   if (!editing && e.fileNo) store.set('nextNo', Number(e.fileNo) + 1);
   if (e.when.length === 16) e.when += ':00';
+  e.updated = Math.max(Date.now(), (log.find((x) => x.id === editing)?.updated || 0) + 1);
   e.id = editing || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   log = [e, ...log.filter((x) => x.id !== e.id)].sort((a, b) => b.when.localeCompare(a.when));
   const ok = store.set('reclog', log);
   store.set('device', e.device); store.set('author', e.author);
-  render(); begin(); delete form.dataset.started;
+  render(); Sync.schedule(); begin(); delete form.dataset.started;
   say(ok ? `Salvato: ${e.title}` : 'Memoria piena o bloccata: esporta subito il log.');
 });
 $('#clear').addEventListener('click', () => { begin(); say('Campi svuotati.'); });
@@ -318,7 +319,7 @@ function render() {
       showNaming(); drawChips();
       show('new');
     };
-    del.onclick = () => { if (confirm(`Eliminare "${e.title}"?`)) { log = log.filter((x) => x.id !== e.id); store.set('reclog', log); render(); } };
+    del.onclick = () => { if (confirm(`Eliminare "${e.title}"?`)) { log = log.filter((x) => x.id !== e.id); store.set('reclog', log); Sync.removed(e); render(); } };
     row.append(ed, del); li.append(row);
     return li;
   }));
@@ -384,11 +385,11 @@ $('#import').onchange = async (ev) => {
       const when = normWhen(e.when);
       if (!e.title || !when) return;
       const id = e.id || `imp-${when}-${i}`;
-      byId.set(id, { ...e, id, when, tags: Array.isArray(e.tags) ? e.tags : splitTags(e.tags || '') });
+      byId.set(id, { ...e, id, when, updated: Math.max(Date.now(), (byId.get(id)?.updated || 0) + 1), tags: Array.isArray(e.tags) ? e.tags : splitTags(e.tags || '') });
       n++;
     });
     log = [...byId.values()].sort((a, b) => b.when.localeCompare(a.when));
-    store.set('reclog', log); render();
+    store.set('reclog', log); render(); Sync.schedule();
     alert(`Importate ${n} voci.`);
   } catch { alert('File non leggibile.'); }
   ev.target.value = '';

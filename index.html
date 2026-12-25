@@ -62,6 +62,26 @@
 </section>
 
 <section id="log" hidden>
+  <details id="syncbox">
+    <summary id="synctitle">Collega telefono e PC</summary>
+    <div id="syncoff">
+      <p class="hint">Fai il log sul telefono e ritrovalo sul computer. Le voci vengono salvate online cifrate; i file audio restano sul computer.</p>
+      <button type="button" id="newcode" class="primary">Crea un codice</button>
+      <label>Hai già un codice? Scrivilo qui<input id="joincode" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <button type="button" id="join">Collega</button>
+    </div>
+    <div id="syncon" hidden>
+      <p class="hint">Inquadra il QR con l’altro dispositivo, oppure scrivi lì il codice. Chi ha il codice può leggere e modificare il log.</p>
+      <div id="qr"></div>
+      <p id="code"></p>
+      <div class="grid">
+        <button type="button" id="copylink">Copia link</button>
+        <button type="button" id="syncnow">Sincronizza ora</button>
+        <button type="button" id="unlink">Scollega</button>
+      </div>
+    </div>
+    <p id="syncstate" class="hint" role="status"></p>
+  </details>
   <div class="grid">
     <button id="csv">Esporta CSV (Excel)</button>
     <button id="json">Esporta JSON</button>
@@ -94,5 +114,7 @@
 <script src="ucs.js"></script>
 <script src="tags.js"></script>
 <script src="app.js"></script>
+<script src="qrcode.js"></script>
+<script src="sync.js"></script>
 </body>
 </html>
