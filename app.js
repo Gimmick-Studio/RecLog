@@ -45,7 +45,6 @@ function ai(text) {
       if (data.type === 'error') { state.textContent = `Modello non disponibile (${data.message}).`; return; }
       state.textContent = 'Modello pronto.';
       if (data.type !== 'tags' || data.id !== asked || store.get('geminiKey', '')) return;
-      if (location.search.includes('debug')) state.textContent = data.scores.join(' | ');
       form.dataset.ai = JSON.stringify(data.tags);
       refreshTags();
     };
