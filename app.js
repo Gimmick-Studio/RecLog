@@ -1,0 +1,303 @@
+const $ = (s) => document.querySelector(s);
+const form = $('#form'), F = form.elements;
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+let log = store.get('reclog', []);
+let editing = null;
+const pad = (n) => String(n).padStart(2, '0');
+const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const say = (t) => { $('#status').textContent = t; };
+
+/* Tag automatici */
+const WORDS = {
+  uccelli: /uccell|gabbian|piccion|cinguett|passer/, mare: /mare|onde|spiaggia|porto|lido/, pioggia: /piogg|temporal|tuon/,
+  vento: /vento|raffic/, traffico: /traffico|auto\b|macchin|strada|clacson|moto/, treno: /treno|stazione|metro|binari|cumana|funicolare/,
+  voci: /voc[ei]|parl|chiacchier|dialog/, folla: /folla|mercato|piazza|stadio|applaus/, acqua: /acqua|fontana|fiume|ruscello/,
+  interno: /interno|stanza|cucina|ufficio|bar\b|chiesa/, esterno: /esterno|strada|parco|bosco|spiaggia|piazza/,
+  passi: /pass[io]\b|camminat/, porta: /porta\b|porte\b/, campane: /campan/, fuochi: /fuoch|petard|botti/, cane: /can[ei]\b|abbai/, bosco: /bosco|forest|foglie/,
+};
+function autoTags() {
+  const t = `${F.title.value} ${F.notes.value}`.toLowerCase();
+  const tags = Object.keys(WORDS).filter((k) => new RegExp('(?<![a-zà-ù])(?:' + WORDS[k].source + ')').test(t));
+  if (F.when.value) {
+    const d = new Date(F.when.value), h = d.getHours();
+    tags.push(h < 6 ? 'notte' : h < 12 ? 'mattina' : h < 18 ? 'pomeriggio' : h < 22 ? 'sera' : 'notte');
+    tags.push(['inverno', 'primavera', 'estate', 'autunno'][Math.floor(((d.getMonth() + 1) % 12) / 3)]);
+  }
+  if (form.dataset.city) tags.push(form.dataset.city.toLowerCase());
+  return tags;
+}
+const splitTags = (s) => [...new Set(s.split(/[,;]/).map((x) => x.trim()).filter(Boolean))];
+let added = [];
+function refreshTags() {
+  // Non tocca i tag scritti a mano.
+  const manual = splitTags(F.tags.value).filter((t) => !added.includes(t));
+  added = autoTags().filter((t) => !manual.includes(t));
+  F.tags.value = [...manual, ...added].join(', ');
+}
+F.title.addEventListener('change', refreshTags);
+F.notes.addEventListener('change', refreshTags);
+F.when.addEventListener('change', refreshTags);
+
+/* Posizione */
+let session = 0;
+function locate() {
+  const mine = session;
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+    if (mine !== session) return;
+    F.lat.value = coords.latitude.toFixed(5);
+    F.lon.value = coords.longitude.toFixed(5);
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=it&lat=${F.lat.value}&lon=${F.lon.value}`);
+      const a = (await r.json()).address || {};
+      if (mine !== session) return;
+      const city = a.city || a.town || a.village || a.municipality || '';
+      if (!F.place.value) F.place.value = [a.road, a.suburb, city].filter(Boolean).join(', ');
+      form.dataset.city = city;
+      refreshTags();
+    } catch { say('Posizione presa; nome del luogo non disponibile senza rete.'); }
+  }, () => say('Posizione non disponibile: controlla il permesso.'), { enableHighAccuracy: true, timeout: 15000 });
+}
+
+function begin() {
+  session++;
+  editing = null;
+  form.reset();
+  added = [];
+  delete form.dataset.city;
+  F.when.value = local(new Date());
+  F.device.value = store.get('device', 'Zoom H2essential');
+  F.author.value = store.get('author', '');
+  form.dataset.started = '1';
+  locate();
+}
+
+// Anche scrivendo a mano: al primo tocco si fissano ora e posizione.
+form.addEventListener('input', () => {
+  if (form.dataset.started) return;
+  form.dataset.started = '1';
+  F.when.value = local(new Date());
+  locate();
+});
+
+/* Voce */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+$('#mic').addEventListener('click', () => {
+  if (!SR) { say('Questo browser non trascrive: usa il microfono della tastiera nel campo Titolo.'); F.title.focus(); return; }
+  if (rec) { rec.stop(); return; }
+  if (!form.dataset.started) begin();
+  rec = new SR();
+  rec.lang = 'it-IT';
+  rec.interimResults = true;
+  rec.onresult = (e) => { F.title.value = [...e.results].map((r) => r[0].transcript).join('').trim(); };
+  rec.onerror = (e) => say(e.error === 'network' ? 'La trascrizione richiede la rete. Scrivi il titolo.' : 'Trascrizione non riuscita (' + e.error + ').');
+  rec.onend = () => {
+    rec = null; $('#mic').classList.remove('live'); $('#mic').textContent = '🎙 Dì il nome';
+    if (F.title.value) { refreshTags(); say('Controlla e salva.'); }
+  };
+  rec.start();
+  $('#mic').classList.add('live'); $('#mic').textContent = '● Ti ascolto…';
+});
+
+form.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const e = Object.fromEntries(new FormData(form));
+  e.tags = splitTags(e.tags);
+  if (e.when.length === 16) e.when += ':00';
+  e.id = editing || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  log = [e, ...log.filter((x) => x.id !== e.id)].sort((a, b) => b.when.localeCompare(a.when));
+  const ok = store.set('reclog', log);
+  store.set('device', e.device); store.set('author', e.author);
+  render(); begin(); delete form.dataset.started;
+  say(ok ? `Salvato: ${e.title}` : 'Memoria piena o bloccata: esporta subito il log.');
+});
+$('#clear').addEventListener('click', () => { begin(); say('Campi svuotati.'); });
+
+/* Log */
+function el(tag, text, cls) { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
+function render() {
+  const list = $('#list');
+  list.replaceChildren(...log.map((e) => {
+    const li = el('li');
+    li.append(el('b', e.title), el('br'), el('small', [e.when.replace('T', ' '), e.device, e.category, e.place, e.lat && `${e.lat}, ${e.lon}`].filter(Boolean).join(' · ')),
+      el('div', e.tags.join(', ')), el('div', e.notes));
+    const row = el('div', '', 'row');
+    const ed = el('button', 'Modifica'), del = el('button', 'Elimina');
+    ed.onclick = () => {
+      session++; editing = e.id; added = []; delete form.dataset.city; form.dataset.started = '1';
+      for (const k of ['title', 'category', 'notes', 'place', 'lat', 'lon', 'when', 'device', 'author']) F[k].value = e[k] ?? '';
+      F.tags.value = e.tags.join(', ');
+      show('new');
+    };
+    del.onclick = () => { if (confirm(`Eliminare "${e.title}"?`)) { log = log.filter((x) => x.id !== e.id); store.set('reclog', log); render(); } };
+    row.append(ed, del); li.append(row);
+    return li;
+  }));
+  if (!log.length) list.append(el('li', 'Il log è vuoto.'));
+}
+function show(id) {
+  for (const s of ['new', 'log', 'files']) $('#' + s).hidden = s !== id;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === id));
+}
+document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => show(b.dataset.tab)));
+
+function download(blob, name) {
+  const a = el('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const COLS = ['id', 'title', 'when', 'tags', 'category', 'notes', 'place', 'lat', 'lon', 'device', 'author'];
+$('#csv').onclick = () => {
+  const cell = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+@]|^-(?![\d.]+$)/.test(s)) s = "'" + s; // niente formule in Excel
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const rows = log.map((e) => COLS.map((c) => cell(c === 'tags' ? e.tags.join(', ') : e[c])).join(';'));
+  download(new Blob(['\ufeff' + [COLS.join(';'), ...rows].join('\r\n')], { type: 'text/csv' }), 'reclog.csv');
+};
+$('#json').onclick = () => download(new Blob([JSON.stringify(log, null, 2)], { type: 'application/json' }), 'reclog.json');
+$('#print').onclick = () => window.print();
+
+function parseCsv(text) {
+  text = text.replace(/^\ufeff/, '');
+  const sep = text.split('\n')[0].includes(';') ? ';' : ',';
+  const rows = [[]]; let cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { rows.at(-1).push(cur); cur = ''; }
+    else if (c === '\n') { rows.at(-1).push(cur); cur = ''; rows.push([]); }
+    else if (c !== '\r') cur += c;
+  }
+  rows.at(-1).push(cur);
+  const [head, ...body] = rows;
+  return body.filter((r) => r.some(Boolean)).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').replace(/^'(?=[=+\-@])/, '')])));
+}
+// Excel può riscrivere le date come 25/12/2026 08:00.
+function normWhen(s) {
+  const it = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d\d)(?::(\d\d))?/);
+  if (it) return `${it[3]}-${pad(it[2])}-${pad(it[1])}T${pad(it[4])}:${it[5]}:${it[6] || '00'}`;
+  const d = new Date(s);
+  return isNaN(d) ? null : local(d);
+}
+$('#import').onchange = async (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = file.name.toLowerCase().endsWith('.json') ? JSON.parse(text) : parseCsv(text);
+    const byId = new Map(log.map((e) => [e.id, e]));
+    let n = 0;
+    data.forEach((e, i) => {
+      const when = normWhen(e.when);
+      if (!e.title || !when) return;
+      const id = e.id || `imp-${when}-${i}`;
+      byId.set(id, { ...e, id, when, tags: Array.isArray(e.tags) ? e.tags : splitTags(e.tags || '') });
+      n++;
+    });
+    log = [...byId.values()].sort((a, b) => b.when.localeCompare(a.when));
+    store.set('reclog', log); render();
+    alert(`Importate ${n} voci.`);
+  } catch { alert('File non leggibile.'); }
+  ev.target.value = '';
+};
+
+/* Abbinamento e scrittura */
+let files = [];
+function bestEntry(start, duration) {
+  // La voce viene creata dopo aver premuto REC: deve cadere durante il file (2 min di tolleranza).
+  let best = null, score = Infinity;
+  for (const e of log) {
+    const diff = (new Date(e.when) - start) / 1000;
+    if (diff >= -120 && diff <= (duration || 600) + 120 && Math.abs(diff) < score) { best = e; score = Math.abs(diff); }
+  }
+  return best;
+}
+async function addFiles(list) {
+  for (const f of list) {
+    const item = { file: f, entry: '', error: '' };
+    try {
+      let info = {};
+      if (/\.wav$/i.test(f.name)) info = await Meta.parseWav(f);
+      else if (!/\.mp3$/i.test(f.name)) throw new Error('Solo WAV o MP3');
+      item.duration = info.duration;
+      item.start = info.start || Meta.dateFromName(f.name);
+      // Senza data nel file si usa l'ultima modifica, cioè circa la fine della registrazione.
+      if (!item.start) { item.start = new Date(f.lastModified - (info.duration || 0) * 1000); item.guess = true; }
+    } catch (e) { item.error = e.message; }
+    files.push(item);
+  }
+  match();
+}
+function match() {
+  const off = Number($('#offset').value) * 60000;
+  for (const it of files) if (!it.error && !it.manual) it.entry = bestEntry(new Date(+it.start + off), it.duration)?.id || '';
+  $('#matches').replaceChildren(...files.map((it) => {
+    const li = el('li');
+    li.append(el('b', it.file.name), el('br'));
+    if (it.error) { li.append(el('small', it.error)); return li; }
+    li.append(el('small', `Inizio: ${it.start.toLocaleString('it-IT')}${it.guess ? ' (stimato, controlla)' : ''}`));
+    const sel = el('select');
+    sel.append(new Option('— non scrivere —', ''), ...log.map((e) => new Option(`${e.title} · ${e.when.slice(0, 16).replace('T', ' ')}`, e.id)));
+    sel.value = it.entry;
+    sel.onchange = () => { it.entry = sel.value; it.manual = true; };
+    li.append(sel);
+    return li;
+  }));
+  $('#write').hidden = !files.some((f) => !f.error);
+}
+$('#audio').onchange = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
+$('#offset').oninput = match;
+const drop = $('#drop');
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files.length) { show('files'); addFiles([...e.dataTransfer.files]); } });
+drop.ondragover = () => drop.classList.add('over');
+drop.ondragleave = () => drop.classList.remove('over');
+
+$('#write').onclick = async () => {
+  const todo = files.filter((f) => f.entry && !f.error);
+  if (!todo.length) { $('#result').textContent = 'Nessun file abbinato.'; return; }
+  let dir = null;
+  if (window.showDirectoryPicker) {
+    try { dir = await showDirectoryPicker({ mode: 'readwrite' }); } catch { return; }
+  }
+  const used = new Set();
+  let done = 0; const errors = [];
+  for (const it of todo) {
+    try {
+      const e = log.find((x) => x.id === it.entry);
+      const wav = /\.wav$/i.test(it.file.name);
+      const blob = await (wav ? Meta.writeWav : Meta.writeMp3)(it.file, e);
+      const [, stem, ext] = it.file.name.match(/^(.*)(\.[^.]+)$/);
+      const title = $('#rename').checked ? '_' + e.title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 60) : '';
+      // Non sovrascrivere mai file esistenti, nemmeno gli originali.
+      let name = stem + title + ext;
+      for (let i = 1; ; i++) {
+        let exists = used.has(name.toLowerCase()) || name.toLowerCase() === it.file.name.toLowerCase();
+        if (!exists && dir) { try { await dir.getFileHandle(name); exists = true; } catch (err) { if (err.name !== 'NotFoundError') throw err; } }
+        if (!exists) break;
+        name = `${stem}${title}_meta${i}${ext}`;
+      }
+      used.add(name.toLowerCase());
+      if (dir) {
+        const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+        await blob.stream().pipeTo(w);
+      } else download(blob, name);
+      done++;
+    } catch (err) { errors.push(`${it.file.name}: ${err.message}`); }
+    $('#result').textContent = `${done}/${todo.length} file pronti. ${errors.join(' ')}`;
+  }
+};
+
+render();
+F.when.value = local(new Date());
+F.device.value = store.get('device', 'Zoom H2essential');
+F.author.value = store.get('author', '');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

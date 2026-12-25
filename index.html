@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14171c">
+<title>RecLog</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>RecLog</h1>
+  <nav>
+    <button data-tab="new" class="on">Nuovo</button>
+    <button data-tab="log">Log</button>
+    <button data-tab="files">File</button>
+  </nav>
+</header>
+<main>
+<section id="new">
+  <button id="mic" type="button">🎙 Dì il nome</button>
+  <p id="status" role="status">Avvia il registratore, poi premi il microfono.</p>
+  <form id="form">
+    <label>Titolo<input name="title" placeholder="Scrivi o detta" required></label>
+    <label>Tag (separati da virgola)<input name="tags"></label>
+    <label>Categoria<input name="category" list="cats"></label>
+    <datalist id="cats"><option>Ambiente<option>Natura<option>Animali<option>Veicoli<option>Voci<option>Folla<option>Foley<option>Musica<option>Effetti</datalist>
+    <label>Note<textarea name="notes" rows="2"></textarea></label>
+    <label>Luogo<input name="place"></label>
+    <div class="row">
+      <label>Latitudine<input name="lat" inputmode="decimal"></label>
+      <label>Longitudine<input name="lon" inputmode="decimal"></label>
+    </div>
+    <label>Data e ora di inizio<input name="when" type="datetime-local" step="1" required></label>
+    <div class="row">
+      <label>Registratore<select name="device"><option>Zoom H2essential</option><option>Zoom H2n</option></select></label>
+      <label>Autore<input name="author"></label>
+    </div>
+    <div class="row">
+      <button type="submit" class="primary">Salva nel log</button>
+      <button type="button" id="clear">Svuota</button>
+    </div>
+  </form>
+</section>
+
+<section id="log" hidden>
+  <div class="row wrap">
+    <button id="csv">Esporta CSV (Excel)</button>
+    <button id="json">Esporta JSON</button>
+    <button id="print">Stampa / PDF</button>
+    <label class="btn">Importa CSV o JSON<input type="file" id="import" accept=".csv,.json" hidden></label>
+  </div>
+  <ul id="list"></ul>
+</section>
+
+<section id="files" hidden>
+  <p>Trascina qui i file WAV o MP3 (dal computer) oppure sceglili. Gli originali non vengono modificati: ottieni copie con i metadati.</p>
+  <label id="drop">Scegli o trascina i file<input type="file" id="audio" accept=".wav,.mp3,audio/*" multiple hidden></label>
+  <label>Correzione orologio registratore (minuti)<input type="number" id="offset" value="0" step="1"></label>
+  <p class="hint">Se il registratore è avanti di 3 minuti rispetto al telefono, scrivi -3.</p>
+  <label class="check"><input type="checkbox" id="rename" checked> Aggiungi il titolo al nome del file</label>
+  <ul id="matches"></ul>
+  <button id="write" class="primary" hidden>Scrivi i metadati</button>
+  <p id="result" role="status"></p>
+</section>
+</main>
+<script src="meta.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
