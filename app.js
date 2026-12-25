@@ -31,11 +31,70 @@ function autoTags() {
 }
 const splitTags = (s) => [...new Set(s.split(/[,;]/).map((x) => x.trim()).filter(Boolean))];
 let added = [];
+const dismissed = new Set();
+
+/* Riquadri colorati per tag e categorie */
+function chip(word) {
+  const c = el('span', word, 'chip');
+  c.style.setProperty('--h', [...word.toLowerCase()].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 360, 7));
+  return c;
+}
+function drawChips() {
+  for (const box of document.querySelectorAll('.chips')) {
+    const [value, add] = box.querySelectorAll('input');
+    box.querySelectorAll('.chip').forEach((c) => c.remove());
+    for (const word of splitTags(value.value)) {
+      const c = chip(word), x = el('button', '×');
+      x.type = 'button'; x.setAttribute('aria-label', 'Togli ' + word);
+      x.onclick = () => {
+        value.value = splitTags(value.value).filter((w) => w !== word).join(', ');
+        if (value.name === 'tags') dismissed.add(word);
+        drawChips();
+      };
+      c.append(x); box.insertBefore(c, add);
+    }
+  }
+}
+for (const box of document.querySelectorAll('.chips')) {
+  const [value, add] = box.querySelectorAll('input');
+  const commit = () => {
+    const words = splitTags(add.value);
+    if (!words.length) return;
+    words.forEach((w) => dismissed.delete(w));
+    value.value = splitTags([value.value, ...words].join(', ')).join(', ');
+    add.value = '';
+    drawChips();
+  };
+  add.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
+  add.addEventListener('input', () => { if (/[,;]/.test(add.value)) commit(); });
+  add.addEventListener('change', commit);
+  add.addEventListener('blur', commit);
+}
+
+/* Nome dei file sul registratore */
+function showNaming() {
+  const h2n = F.device.value === 'Zoom H2n';
+  if (!h2n) F.naming.value = 'date'; // l'H2essential usa sempre data e ora
+  F.naming.options[1].disabled = !h2n;
+  const number = F.naming.value === 'number';
+  $('#fileno').hidden = !number;
+  if (!number) F.fileNo.value = '';
+  else if (!F.fileNo.value && !editing) F.fileNo.value = store.get('nextNo', 1);
+}
+F.device.addEventListener('change', () => { if (F.device.value === 'Zoom H2n') F.naming.value = store.get('naming', 'date'); showNaming(); });
+F.naming.addEventListener('change', () => { store.set('naming', F.naming.value); showNaming(); });
+function defaults() {
+  F.device.value = store.get('device', 'Zoom H2essential');
+  F.author.value = store.get('author', '');
+  F.naming.value = store.get('naming', 'date');
+  showNaming(); drawChips();
+}
 function refreshTags() {
   // Non tocca i tag scritti a mano.
   const manual = splitTags(F.tags.value).filter((t) => !added.includes(t));
-  added = autoTags().filter((t) => !manual.includes(t));
+  added = autoTags().filter((t) => !manual.includes(t) && !dismissed.has(t));
   F.tags.value = [...manual, ...added].join(', ');
+  drawChips();
 }
 F.title.addEventListener('change', refreshTags);
 F.notes.addEventListener('change', refreshTags);
@@ -67,10 +126,10 @@ function begin() {
   editing = null;
   form.reset();
   added = [];
+  dismissed.clear();
   delete form.dataset.city;
   F.when.value = local(new Date());
-  F.device.value = store.get('device', 'Zoom H2essential');
-  F.author.value = store.get('author', '');
+  defaults();
   form.dataset.started = '1';
   locate();
 }
@@ -107,6 +166,8 @@ form.addEventListener('submit', (ev) => {
   ev.preventDefault();
   const e = Object.fromEntries(new FormData(form));
   e.tags = splitTags(e.tags);
+  delete e.naming;
+  if (!editing && e.fileNo) store.set('nextNo', Number(e.fileNo) + 1);
   if (e.when.length === 16) e.when += ':00';
   e.id = editing || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   log = [e, ...log.filter((x) => x.id !== e.id)].sort((a, b) => b.when.localeCompare(a.when));
@@ -123,14 +184,18 @@ function render() {
   const list = $('#list');
   list.replaceChildren(...log.map((e) => {
     const li = el('li');
-    li.append(el('b', e.title), el('br'), el('small', [e.when.replace('T', ' '), e.device, e.category, e.place, e.lat && `${e.lat}, ${e.lon}`].filter(Boolean).join(' · ')),
-      el('div', e.tags.join(', ')), el('div', e.notes));
+    li.append(el('b', e.title), el('br'), el('small', [e.when.replace('T', ' '), e.device, e.fileNo && `file n. ${e.fileNo}`, e.category, e.place, e.lat && `${e.lat}, ${e.lon}`].filter(Boolean).join(' · ')),
+      el('div'), el('div', e.notes));
+    li.children[3].append(...e.tags.map(chip));
     const row = el('div', '', 'row');
     const ed = el('button', 'Modifica'), del = el('button', 'Elimina');
     ed.onclick = () => {
-      session++; editing = e.id; added = []; delete form.dataset.city; form.dataset.started = '1';
+      session++; editing = e.id; added = []; dismissed.clear(); delete form.dataset.city; form.dataset.started = '1';
       for (const k of ['title', 'category', 'notes', 'place', 'lat', 'lon', 'when', 'device', 'author']) F[k].value = e[k] ?? '';
       F.tags.value = e.tags.join(', ');
+      F.fileNo.value = e.fileNo || '';
+      F.naming.value = e.fileNo ? 'number' : 'date';
+      showNaming(); drawChips();
       show('new');
     };
     del.onclick = () => { if (confirm(`Eliminare "${e.title}"?`)) { log = log.filter((x) => x.id !== e.id); store.set('reclog', log); render(); } };
@@ -151,7 +216,7 @@ function download(blob, name) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-const COLS = ['id', 'title', 'when', 'tags', 'category', 'notes', 'place', 'lat', 'lon', 'device', 'author'];
+const COLS = ['id', 'title', 'when', 'tags', 'category', 'notes', 'place', 'lat', 'lon', 'device', 'author', 'fileNo'];
 $('#csv').onclick = () => {
   const cell = (v) => {
     let s = String(v ?? '');
@@ -211,10 +276,17 @@ $('#import').onchange = async (ev) => {
 
 /* Abbinamento e scrittura */
 let files = [];
-function bestEntry(start, duration) {
+function bestEntry(start, duration, name) {
+  // Con i nomi numerati vale il numero; a parità, l'orario più vicino.
+  const no = Number(name.match(/^(?:ZOOM|SR)0*(\d+)/i)?.[1] || 0);
+  if (no) {
+    const same = log.filter((e) => Number(e.fileNo) === no).sort((a, b) => Math.abs(new Date(a.when) - start) - Math.abs(new Date(b.when) - start));
+    if (same.length) return same[0];
+  }
   // La voce viene creata dopo aver premuto REC: deve cadere durante il file (2 min di tolleranza).
   let best = null, score = Infinity;
   for (const e of log) {
+    if (no && e.fileNo) continue;
     const diff = (new Date(e.when) - start) / 1000;
     if (diff >= -120 && diff <= (duration || 600) + 120 && Math.abs(diff) < score) { best = e; score = Math.abs(diff); }
   }
@@ -238,7 +310,7 @@ async function addFiles(list) {
 }
 function match() {
   const off = Number($('#offset').value) * 60000;
-  for (const it of files) if (!it.error && !it.manual) it.entry = bestEntry(new Date(+it.start + off), it.duration)?.id || '';
+  for (const it of files) if (!it.error && !it.manual) it.entry = bestEntry(new Date(+it.start + off), it.duration, it.file.name)?.id || '';
   $('#matches').replaceChildren(...files.map((it) => {
     const li = el('li');
     li.append(el('b', it.file.name), el('br'));
@@ -298,6 +370,5 @@ $('#write').onclick = async () => {
 
 render();
 F.when.value = local(new Date());
-F.device.value = store.get('device', 'Zoom H2essential');
-F.author.value = store.get('author', '');
+defaults();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
