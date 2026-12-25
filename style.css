@@ -36,6 +36,9 @@ details{margin:16px 0}summary{cursor:pointer;padding:8px 0}a{color:var(--acc)}
 @media print{#syncbox,#wipe{display:none}}
 body{touch-action:pan-y pinch-zoom;min-height:100vh}
 /* flow-root: i margini interni restano uguali quando la scheda scorre di lato. */
+#support{margin-top:32px;padding-top:12px;border-top:1px solid var(--line);text-align:center}
+#support .btn{text-decoration:none}
+@media print{#support{display:none}}
 main{position:relative;overflow-x:clip;min-height:100vh}
 main>section{display:flow-root}
 html,body{overflow-anchor:none}
