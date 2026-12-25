@@ -21,6 +21,7 @@ function autoTags() {
     tags.push(h < 6 ? 'notte' : h < 12 ? 'mattina' : h < 18 ? 'pomeriggio' : h < 22 ? 'sera' : 'notte');
     tags.push(['inverno', 'primavera', 'estate', 'autunno'][Math.floor(((d.getMonth() + 1) % 12) / 3)]);
   }
+  if (form.dataset.geo) tags.push(...form.dataset.geo.split(','));
   if (form.dataset.city) tags.push(form.dataset.city.toLowerCase());
   return [...new Set(tags)];
 }
@@ -101,6 +102,35 @@ F.notes.addEventListener('change', refreshTags);
 F.when.addEventListener('change', refreshTags);
 
 /* Posizione */
+// Cosa c'è intorno (OpenStreetMap): [chiave, valori, raggio in metri, tag].
+const AROUND = [
+  ['natural', 'coastline|beach', 250, 'mare, costa'],
+  ['leisure', 'marina', 250, 'porto, barche'],
+  ['leisure', 'park|garden', 100, 'parco, natura'],
+  ['leisure', 'stadium', 250, 'stadio'],
+  ['natural', 'water', 120, 'acqua'],
+  ['natural', 'wood', 120, 'bosco, natura'],
+  ['landuse', 'forest', 120, 'bosco, natura'],
+  ['landuse', 'farmland', 150, 'campagna'],
+  ['landuse', 'industrial|construction', 150, 'industriale'],
+  ['landuse', 'residential', 50, 'zona residenziale'],
+  ['waterway', 'river|stream', 100, 'fiume, acqua'],
+  ['railway', 'rail|subway|tram|funicular|station|halt', 150, 'ferrovia, treno'],
+  ['highway', 'motorway|trunk|primary|secondary', 80, 'traffico, strada'],
+  ['highway', 'pedestrian|footway', 30, 'area pedonale'],
+  ['amenity', 'marketplace', 120, 'mercato, folla, voci'],
+  ['amenity', 'place_of_worship', 120, 'chiesa'],
+  ['amenity', 'school', 100, 'scuola, voci'],
+  ['amenity', 'bar|cafe|restaurant', 40, 'locali, voci'],
+  ['aeroway', 'aerodrome', 2000, 'aeroporto, aerei'],
+];
+async function nearbyTags(lat, lon) {
+  const query = `[out:json][timeout:15];${AROUND.map(([k, v, r]) => `nwr(around:${r},${lat},${lon})["${k}"~"^(${v})$"]->.a;.a out tags 1;`).join('')}`;
+  const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: query }) });
+  if (!res.ok) throw new Error(res.status);
+  const found = (await res.json()).elements.map((e) => e.tags || {});
+  return [...new Set(AROUND.filter(([k, v]) => found.some((t) => new RegExp(`^(${v})$`).test(t[k]))).flatMap((x) => x[3].split(', ')))];
+}
 let session = 0;
 function locate() {
   const mine = session;
@@ -109,6 +139,11 @@ function locate() {
     if (mine !== session) return;
     F.lat.value = coords.latitude.toFixed(5);
     F.lon.value = coords.longitude.toFixed(5);
+    nearbyTags(F.lat.value, F.lon.value).then((tags) => {
+      if (mine !== session) return;
+      form.dataset.geo = tags.join(',');
+      refreshTags();
+    }).catch(() => say('Tag dal luogo non disponibili (serve la rete).'));
     try {
       const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=it&lat=${F.lat.value}&lon=${F.lon.value}`);
       const a = (await r.json()).address || {};
@@ -127,7 +162,7 @@ function begin() {
   form.reset();
   added = [];
   dismissed.clear();
-  delete form.dataset.city;
+  delete form.dataset.city; delete form.dataset.geo;
   F.when.value = local(new Date());
   defaults();
   form.dataset.started = '1';
@@ -190,7 +225,7 @@ function render() {
     const row = el('div', '', 'row');
     const ed = el('button', 'Modifica'), del = el('button', 'Elimina');
     ed.onclick = () => {
-      session++; editing = e.id; added = []; dismissed.clear(); delete form.dataset.city; form.dataset.started = '1';
+      session++; editing = e.id; added = []; dismissed.clear(); delete form.dataset.city; delete form.dataset.geo; form.dataset.started = '1';
       for (const k of ['title', 'take', 'category', 'notes', 'place', 'lat', 'lon', 'when', 'device', 'author']) F[k].value = e[k] ?? '';
       F.tags.value = e.tags.join(', ');
       F.fileNo.value = e.fileNo || '';
