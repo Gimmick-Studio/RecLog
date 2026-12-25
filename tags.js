@@ -1,59 +1,72 @@
-// Dal titolo (e dalle note) ai tag per associazione: [parole riconosciute, tag].
-const CONCEPTS = [
-  ['gabbian[oi]', 'gabbiani, uccelli, animali, mare'],
-  ['uccell(?:o|i|ino|ini)|cinguett\\p{L}*|passer[oi]|merl[oi]|rondin[ei]', 'uccelli, animali, natura'],
-  ['piccion[ei]', 'piccioni, uccelli, animali, città'],
-  ['gufo|gufi|civett[ae]', 'uccelli, animali, natura, notturno'],
-  ['gall[oi]|gallin[ae]', 'animali, uccelli, campagna, fattoria'],
-  ['can[ei]|abbai\\p{L}*', 'cane, animali'],
-  ['gatt[oi]|miagol\\p{L}*', 'gatto, animali, domestico'],
-  ['cavall[oi]|zoccol[oi]|nitrit[oi]', 'cavallo, animali, campagna'],
-  ['mucc[ah]e?|pecor[ae]|capr[ae]|campanacci?o?', 'animali, fattoria, campagna'],
-  ['cical[ae]|grill[oi]', 'insetti, animali, natura, estate'],
-  ['api|ape|mosc[ah]e?|zanzar[ae]', 'insetti, animali, ronzio'],
-  ['ran[ae]|gracid\\p{L}*', 'rane, animali, natura, acqua'],
-  ['mare|onde|onda|risacca|spiaggia|scoglier[ae]|scogli', 'mare, acqua, onde, natura'],
-  ['porto|molo|banchina|barc[ah]e?|nave|navi|traghett[oi]|aliscaf[oi]', 'porto, mare, barche, acqua'],
-  ['fium[ei]|ruscell[oi]|torrente|cascat[ae]', 'acqua, fiume, natura, scorrimento'],
-  ['fontan[ae]|rubinett[oi]|goc(?:cia|ce)|doccia', 'acqua, liquido'],
-  ['piogg(?:ia|e)|piov\\p{L}*|temporal[ei]|grandine', 'pioggia, meteo, acqua, natura'],
-  ['tuon[oi]|temporal[ei]|fulmin[ei]', 'tuoni, temporale, meteo'],
-  ['vent[oi]|raffic[ah]e?|brezza', 'vento, meteo, aria'],
-  ['bosco|foresta|parco|alber[oi]|fogli[ae]', 'natura, vegetazione, esterno'],
-  ['campagna|fattoria', 'campagna, natura, esterno'],
-  ['tren[oi]|binari[o]?|rotai[ae]|locomotiva', 'treno, binari, ferro, ferrovia, stazione, traffico, città, motori, trasporti'],
-  ['stazion[ei]', 'stazione, treno, trasporti, città, folla'],
-  ['metro|metropolitana|cumana|circumflegrea|tram|funicolare', 'treno, binari, trasporti, città'],
-  ['auto|automobil[ei]|macchin[ae]|clacson', 'macchine, motori, traffico, strada, veicoli, città'],
-  ['moto|motorin[oi]|scooter|vespa', 'moto, motori, veicoli, traffico'],
-  ['camion|bus|autobus|pullman', 'motori, veicoli, traffico, trasporti'],
-  ['traffico|strad[ae]|incrocio|autostrada', 'traffico, strada, città, motori, esterno'],
-  ['aere[oi]|elicotter[oi]|aeroporto|decoll\\p{L}*', 'aereo, motori, cielo, trasporti'],
-  ['sirena|sirene|ambulanz[ae]', 'sirena, emergenza, città, allarme'],
-  ['mercat[oi]|piazz[ae]|centro', 'città, folla, voci, esterno'],
-  ['folla|stadio|concerto|tifosi|applaus[oi]|corteo|festa', 'folla, voci, evento'],
-  ['voc[ei]|parlat[oi]|chiacchier\\p{L}*|dialog[oi]|bambin[oi]|bimb[oiae]|neonato|pianto|risat[ae]|urla', 'voci, persone'],
-  ['bar|ristorante|pizzeria|caff[eè]', 'locale, voci, stoviglie, interno'],
-  ['cucina|pentol[ae]|piatt[oi]|bicchier[ei]|posate', 'cucina, stoviglie, interno, domestico'],
-  ['casa|stanza|salotto|camera|bagno|ufficio', 'interno, room tone'],
-  ['port[ae]|finestr[ae]|cancell[oi]|serratura|chiavi', 'porte, foley, meccanico'],
-  ['pass[oi]|camminat[ae]|corsa', 'passi, foley, persone'],
-  ['campan[ae]|chies[ae]|abbazia|duomo|campanile', 'campane, chiesa, religioso'],
-  ['fuoch[oi]|petard[oi]|botti|capodanno', 'botti, esplosioni, festa'],
-  ['fuoco|camino|fal[oò]|fiamm[ae]', 'fuoco, crepitio'],
-  ['cantier[ei]|trapan[oi]|martell[oi]|sega|ruspa', 'cantiere, lavori, attrezzi, meccanico'],
-  ['fabbrica|officina|motor[ei]|macchinari[o]?', 'motori, industriale, meccanico'],
-  ['chitarra|piano|pianoforte|batteria|violino|mandolino|canto|musica|banda', 'musica, strumenti'],
-  ['silenzio|room ?tone|ambiente', 'ambiente, room tone'],
-  ['nott[ei]|notturn[oi]', 'notte, notturno'],
-  ['fabbr[oi]|incudine|forgia|saldatur[ae]', 'metallo, ferro, martello, officina, lavori, artigiano'],
-  ['falegnam[ei]|pialla|segheria', 'legno, sega, attrezzi, artigiano, officina'],
-  ['calzolaio|sart[oaie]|bottega', 'artigiano, interno, lavori'],
-  ['barbiere|parrucchier[ei]|forbici', 'forbici, voci, interno, locale'],
-  ['pescator[ei]|pescheria', 'mare, mercato, voci'],
-  ['contadin[oi]|trattor[ei]', 'campagna, motori, lavori'],
-].map(([words, tags]) => [new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'iu'), tags.split(', ')]);
+// Tag dal titolo usando le categorie dell'Universal Category System (ucs.js), lo standard delle librerie di suoni.
+const STOP = new Set('dell all nell sull dall il lo la le gli un uno una di da in con su per tra fra del dello della dei degli delle al allo alla ai agli alle dal dalla dai dalle nel nello nella nei negli nelle sul sulla sui sulle che non piu molto poco vicino sotto sopra dentro fuori mentre quando come take prova rumore rumori suono suoni audio registrazione grande piccolo forte piano'.split(' '));
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Radice grezza, per far coincidere singolare e plurale.
+const stem = (w) => (w.length < 4 ? w : w.replace(/(c|g)h[ie]$/, '$1').replace(/[aeio]+$/, ''));
+const wordsOf = (s) => (plain(s).match(/[a-z0-9]{2,}/g) || []).filter((w) => !STOP.has(w));
+const phrases = (s) => s.split(/[,;，]/).map((p) => wordsOf(p).map(stem)).filter((p) => p.length);
+
+let INDEX;
+const index = () => (INDEX ||= UCS.map(([id, cat, sub, syn, , , synEn]) => ({
+  id, cat, sub, subS: wordsOf(sub).map(stem), catS: wordsOf(cat).map(stem), syn: phrases(syn), en: phrases(synEn),
+})));
+
+// Parole comuni che l'elenco UCS non riporta o traduce male.
+const ALIAS = {
+  fabbr: ['METLImpt', 'metallo, ferro, incudine'], incudin: ['METLImpt', 'metallo, incudine'],
+  gabbian: ['BIRDSea', ''], tren: ['TRNTrain', 'treno, binari'], campan: ['', 'campane'],
+  motor: ['', 'motore'], traffic: ['', 'traffico'],
+};
+// Associazioni richieste in più rispetto allo standard.
+const EXTRA = [[/^BIRD/, ['uccelli', 'animali']], [/^BIRDSea/, ['mare']]];
+
+function ucsTags(id) {
+  const e = index().find((x) => x.id === id);
+  if (!e) return [];
+  return [e.cat, e.sub === 'misc' ? '' : e.sub, ...EXTRA.filter(([re]) => re.test(id)).flatMap(([, t]) => t)].filter(Boolean);
+}
 
 function conceptTags(text) {
-  return [...new Set(CONCEPTS.filter(([re]) => re.test(text)).flatMap(([, tags]) => tags))];
+  const words = wordsOf(text);
+  const stems = words.map(stem);
+  const has = (p) => p.every((s) => stems.includes(s));
+  const out = [];
+  const weak = []; // corrispondenze solo tra i sinonimi
+  let strong = false;
+  words.forEach((word, i) => {
+    const s = stems[i];
+    if (Object.hasOwn(ALIAS, s)) {
+      const [id, tags] = ALIAS[s];
+      out.push(word, ...(tags ? tags.split(', ') : []), ...ucsTags(id));
+      return;
+    }
+    let best = 0, named = false, found = [];
+    for (const e of index()) {
+      let score = 0;
+      if (e.subS.includes(s)) score = 60;
+      else if (e.catS.includes(s)) score = 50;
+      else if (e.syn.some((p) => p.length === 1 && p[0] === s)) score = 40;
+      else if (e.syn.some((p) => p.length > 1 && p.includes(s) && has(p))) score = 45;
+      else if (e.en.some((p) => p.length === 1 && p[0] === s)) score = 30;
+      if (!score) continue;
+      const base = score;
+      // A parità conta quante altre parole del titolo stanno nella stessa voce.
+      score += stems.filter((o) => o !== s && (e.subS.includes(o) || e.syn.some((p) => p.includes(o)))).length;
+      if (/^(TOON|DSGN)/.test(e.id) && !stems.some((x) => x === 'cartoon')) continue;
+      if (score > best) { best = score; named = base >= 50; found = [e]; } else if (score === best) found.push(e);
+    }
+    if (!found.length) return;
+    const cats = [...new Set(found.map((e) => e.cat))];
+    out.push(word);
+    let extra = [];
+    if (found.length === 1) extra = ucsTags(found[0].id);
+    else if (cats.length === 1) extra = [cats[0], ...EXTRA.filter(([re]) => re.test(found[0].id)).flatMap(([, t]) => t)];
+    // significato ambiguo (più categorie): meglio non inventarne una
+    if (named) { strong = true; out.push(...extra); } else weak.push(...extra);
+  });
+  // Un sinonimo vale solo se nessuna parola nomina direttamente una categoria.
+  if (!strong) out.push(...weak);
+  // Niente doppioni singolare/plurale.
+  const seen = new Set();
+  return out.filter((tag) => { const k = wordsOf(tag).map(stem).join(' '); return !seen.has(k) && seen.add(k); });
 }
