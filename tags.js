@@ -21,6 +21,7 @@ const ALIAS = {
 const EXTRA = [[/^BIRD/, ['uccelli', 'animali']], [/^BIRDSea/, ['mare']]];
 
 function ucsTags(id) {
+  if (LANG !== 'it') return Foreign.tags(id);
   const e = index().find((x) => x.id === id);
   if (!e) return [];
   return [e.cat, e.sub === 'misc' ? '' : e.sub, ...EXTRA.filter(([re]) => re.test(id)).flatMap(([, t]) => t)].filter(Boolean);
@@ -31,6 +32,7 @@ const FILLER = new Set('passa passano passare sente sentono sentire sentiva sent
 
 // comment = true per il testo libero delle note.
 function conceptTags(text, comment) {
+  if (LANG !== 'it') return Foreign.concept(text, comment);
   const words = wordsOf(text).filter((w) => !comment || !FILLER.has(w));
   const stems = words.map(stem);
   const has = (p) => p.every((s) => stems.includes(s));
@@ -75,3 +77,105 @@ function conceptTags(text, comment) {
   const seen = new Set();
   return out.filter((tag) => { const k = wordsOf(tag).map(stem).join(' '); return !seen.has(k) && seen.add(k); });
 }
+
+/* Altre lingue: stesse categorie UCS, con i nomi e i sinonimi tradotti. */
+const Foreign = (() => {
+  const CJK = ['ja', 'zh', 'ko'].includes(LANG); // senza spazi (o con particelle attaccate)
+  const clean = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
+  const SKIP_WORDS = new Set(clean(({
+    en: 'the a an of to in on at and or with from for by is are was some there this that can heard hear sound sounds noise recording record take very big small loud quiet distant background passing near under over again second part good bad redo',
+    fr: 'le la les un une des de du au aux et ou avec dans sur sous pour par on il elle est sont entend son sons bruit bruits enregistrement prise tres grand petit fort loin fond passe pres deuxieme partie bon refaire',
+    de: 'der die das den dem ein eine einen einem und oder mit in im auf an am bei von zu es ist sind man hort ton gerausch gerausche aufnahme take sehr gross klein laut leise hintergrund ferne vorbei nah zweite teil gut nochmal',
+    es: 'el la los las un una unos de del al y o con en sobre bajo para por se oye oyen hay es son sonido sonidos ruido grabacion toma muy grande pequeno fuerte lejos fondo pasa cerca segunda parte buena repetir',
+    pt: 'os um uma de do da no na em e ou com sobre para por se ouve ha som sons barulho ruido gravacao take muito grande pequeno forte longe fundo passa perto segunda parte boa refazer',
+    ru: 'и в на с по у из за от до к о это как слышно слышен звук звуки шум запись дубль очень большой маленький громко тихо вдали фоне мимо рядом вторая часть хорошо переписать',
+  })[LANG] || '').split(' '));
+  const stem = (w) => {
+    if (w.length < 4) return w;
+    if (LANG === 'de') return w.replace(/(en|er|e|n|s)$/, '');
+    if (LANG === 'ru') return w.length > 4 ? w.replace(/[аеиоуыэюяйьмх]{1,3}$/, '') : w.replace(/[аеиоуыэюяйь]$/, '');
+    if (LANG === 'pt' && w.endsWith('ns')) return w.slice(0, -2) + 'm';
+    if ((LANG === 'es' || LANG === 'pt') && w.length > 4 && /[nrlzd]es$/.test(w)) return w.slice(0, -2);
+    return w.replace(/(ches|shes|xes)$/, (m) => m.slice(0, -2)).replace(/[sx]$/, '');
+  };
+  const wordsOf = (s) => (clean(s).match(/[\p{L}\p{N}]{2,}/gu) || []).filter((w) => !SKIP_WORDS.has(w));
+  const list = (s) => s.split(/[,;，、；]/).map((x) => x.trim()).filter(Boolean);
+  const usable = (t) => t.length > 1 || t === '종' || /\p{Script=Han}/u.test(t);
+  let rows = [];
+
+  function load(data) {
+    rows = UCS.map((r, i) => {
+      let [cat, sub, syn] = data ? data[i] : [r[4], r[5], r[6]];
+      [cat, sub] = [cat, sub].map((s) => s.split(/[、，]/)[0].trim()); // nel tag va un nome solo
+      const terms = (s) => (CJK ? list(clean(s)).filter(usable) : list(s).map((p) => wordsOf(p).map(stem)).filter((p) => p.length));
+      return { id: r[0], cat, sub: r[5] === 'misc' ? '' : sub, subT: r[5] === 'misc' ? [] : terms(sub), catT: terms(cat), synT: terms(syn) };
+    });
+  }
+  const extras = (id) => EXTRA.filter(([re]) => re.test(id)).flatMap(([, t]) => t).map((t) => T(t));
+  function tags(id) {
+    const e = rows.find((x) => x.id === id);
+    return e ? [e.cat, e.sub, ...extras(id)].filter(Boolean) : [];
+  }
+
+  // Parole comuni che l'elenco tradotto chiama in un altro modo.
+  const SAME = {
+    de: [[/(?<![\p{L}])(zug|züge)(?![\p{L}])/giu, 'bahn']],
+    ja: [[/鐘の音|鐘/g, 'ベル']],
+    zh: [[/钟声/g, '钟铃']],
+    ko: [[/종소리/g, '종 ']],
+  };
+
+  function concept(text, comment) {
+    for (const [from, to] of SAME[LANG] || []) text = text.replace(from, to);
+    const skipFun = (e) => /^(TOON|DSGN)/.test(e.id) && !/cartoon/i.test(text);
+    let hits; // parola trovata → { punteggio, voci }
+    const found = new Map();
+    const add = (word, score, e) => {
+      const hit = found.get(word);
+      if (!hit || score > hit.score) found.set(word, { score, entries: [e] });
+      else if (score === hit.score) hit.entries.push(e);
+    };
+    if (CJK) {
+      const body = clean(text);
+      for (const e of rows) {
+        if (skipFun(e)) continue;
+        for (const [terms, score] of [[e.subT, 60], [e.catT, 50], [e.synT, 40]]) for (const t of terms) if (t === '종' ? /종(?![\p{L}])/u.test(body) : body.includes(t)) add(t, score, e);
+      }
+      // Tra due termini uno dentro l'altro vale il più lungo.
+      hits = [...found].filter(([w]) => ![...found.keys()].some((o) => o !== w && o.includes(w)));
+    } else {
+      const words = wordsOf(text), stems = words.map(stem);
+      // Il tag mostra la parola com'è scritta, con i suoi accenti.
+      const raw = new Map((text.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || []).map((w) => [clean(w), w]));
+      for (const e of rows) {
+        if (skipFun(e)) continue;
+        for (const [terms, score] of [[e.subT, 60], [e.catT, 50], [e.synT, 40]]) {
+          for (const p of terms) {
+            if (!p.every((s) => stems.includes(s))) continue;
+            const w = words[stems.indexOf(p[0])];
+            add(raw.get(w) || w, score + p.length - 1, e);
+          }
+        }
+      }
+      hits = [...found];
+    }
+    const out = [], weak = [];
+    let strong = false;
+    for (const [word, { score, entries }] of hits) {
+      const cats = [...new Set(entries.map((e) => e.cat))];
+      const ids = [...new Set(entries.map((e) => e.id))];
+      const extra = ids.length === 1 ? tags(ids[0]) : cats.length === 1 ? [cats[0], ...extras(ids[0])] : [];
+      out.push(word);
+      if (score >= 50) { strong = true; out.push(...extra); } else weak.push(...extra);
+    }
+    if (!strong && !comment) out.push(...weak);
+    const seen = new Set();
+    return out.filter((t) => { const k = CJK ? clean(t) : wordsOf(t).map(stem).join(' '); return k && !seen.has(k) && seen.add(k); });
+  }
+
+  return { load, concept, tags };
+})();
+// I dati della lingua arrivano dopo l'avvio; l'inglese è già in ucs.js.
+const tagsReady = LANG === 'it' ? Promise.resolve()
+  : LANG === 'en' ? Promise.resolve(Foreign.load(null))
+    : fetch(`lang/${LANG}.json`).then((r) => r.json()).then(Foreign.load).catch(() => {});

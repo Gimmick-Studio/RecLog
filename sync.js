@@ -35,7 +35,7 @@ const Sync = (() => {
   }
   async function req(url, opt) {
     const r = await fetch(url, { cache: 'no-store', ...opt });
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'accesso negato dal database' : `errore del server (${r.status})`);
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? T('accesso negato dal database') : T('errore del server ({n})', r.status));
     return r.json();
   }
   const state = (text) => { $('#syncstate').textContent = text; };
@@ -66,7 +66,7 @@ const Sync = (() => {
     }
     if (changed) {
       log = [...now.values()].sort((a, b) => b.when.localeCompare(a.when));
-      if (!store.set('reclog', log)) throw new Error('memoria del dispositivo piena o bloccata');
+      if (!store.set('reclog', log)) throw new Error(T('memoria del dispositivo piena o bloccata'));
       render(); if (files.length) match();
     }
     store.set('reclogDel', del);
@@ -88,14 +88,14 @@ const Sync = (() => {
   }
   async function run() {
     if (!st.code) return;
-    if (!navigator.onLine) { state('Senza rete: sincronizzo appena torna.'); return; }
+    if (!navigator.onLine) { state(T('Senza rete: sincronizzo appena torna.')); return; }
     if (busy) { again = true; return; }
     busy = true;
     try {
       await once(st.code);
-      if (st.code) state(`Sincronizzato alle ${new Date().toLocaleTimeString('it-IT')} · ${log.length} ${log.length === 1 ? 'voce' : 'voci'}.`);
+      if (st.code) state(`${T('Sincronizzato alle {n}', new Date().toLocaleTimeString(LOCALE))} · ${T('voci: {n}', log.length)}`);
     } catch (e) {
-      state(`Sincronizzazione non riuscita: ${e.name === 'TypeError' ? 'rete non raggiungibile' : e.message || 'dati non leggibili'}.`);
+      state(T('Sincronizzazione non riuscita: {n}.', e.name === 'TypeError' ? T('rete non raggiungibile') : e.message || T('dati non leggibili')));
     } finally {
       busy = false;
       if (again) { again = false; schedule(); }
@@ -106,7 +106,7 @@ const Sync = (() => {
   async function panel() {
     const on = !!st.code;
     $('#syncoff').hidden = on; $('#syncon').hidden = !on;
-    $('#synctitle').textContent = on ? 'Telefono e PC: collegati ✓' : 'Collega telefono e PC';
+    $('#synctitle').textContent = T(on ? 'Telefono e PC: collegati ✓' : 'Collega telefono e PC');
     if (!on) { state(''); return; }
     $('#code').textContent = format(st.code);
     const q = qrcode(0, 'M'); q.addData(link()); q.make();
@@ -114,24 +114,24 @@ const Sync = (() => {
   }
   const link = () => `${location.origin}${location.pathname}#s=${st.code}`;
   function connect(code) {
-    st = { code }; save(); panel(); state('Collegamento…'); run();
+    st = { code }; save(); panel(); state(T('Collegamento…')); run();
   }
   function join(text) {
     const code = norm(String(text).split('#s=').pop());
-    if (code.length !== 20) { alert('Il codice deve avere 20 caratteri.'); return; }
+    if (code.length !== 20) { alert(T('Il codice deve avere 20 caratteri.')); return; }
     if (code === st.code) return;
-    if (confirm(`Collegare questo dispositivo al codice ${format(code)}?\nLe voci di questo log verranno unite a quelle del codice. Continua solo se il codice è tuo.`)) connect(code);
+    if (confirm(T('Collegare questo dispositivo al codice {n}? Le voci di questo log verranno unite a quelle del codice. Continua solo se il codice è tuo.', format(code)))) connect(code);
   }
   $('#newcode').onclick = () => connect([...crypto.getRandomValues(new Uint8Array(20))].map((x) => ALPH[x % 32]).join(''));
   $('#join').onclick = () => join($('#joincode').value);
   $('#joincode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join($('#joincode').value); });
   $('#copylink').onclick = async () => {
-    try { await navigator.clipboard.writeText(link()); state('Link copiato.'); }
-    catch { prompt('Copia il link:', link()); }
+    try { await navigator.clipboard.writeText(link()); state(T('Link copiato.')); }
+    catch { prompt(T('Copia il link:'), link()); }
   };
   $('#syncnow').onclick = () => { st.v = undefined; run(); };
   $('#unlink').onclick = () => {
-    if (!confirm('Scollegare questo dispositivo? Il log resta qui.')) return;
+    if (!confirm(T('Scollegare questo dispositivo? Il log resta qui.'))) return;
     st = {}; save(); store.set('reclogDel', {}); panel();
   };
   function fromLink() {

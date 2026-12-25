@@ -133,7 +133,7 @@
     const tags = (e.tags || []).join(', ');
     const frames = join(...kept,
       ...text('TIT2', e.title), ...text('TPE1', e.author), ...text('TCON', e.category), ...text('TYER', e.when.slice(0, 4)),
-      frame('COMM', join(ONE, enc.encode('ita'), utf16(''), NUL, utf16(description(e)))),
+      frame('COMM', join(ONE, enc.encode({ it: 'ita', en: 'eng', fr: 'fra', de: 'deu', es: 'spa', pt: 'por', ja: 'jpn', zh: 'zho', ko: 'kor', ru: 'rus' }[typeof LANG === 'string' ? LANG : 'it']), utf16(''), NUL, utf16(description(e)))),
       ...txxx('Take', String(e.take || '')), ...txxx('Keywords', tags), ...txxx('Location', e.place), ...txxx('GPS', gps(e)), ...txxx('RecordingDate', e.when));
     const head = new Uint8Array(10);
     head.set(enc.encode('ID3')); head[3] = 3;
