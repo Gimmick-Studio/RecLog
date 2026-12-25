@@ -182,7 +182,7 @@ Le voci verranno cancellate anche dagli altri dispositivi collegati.|The entries
 Sì|Yes|Oui|Ja|Sí|Sim|はい|是|예|Да
 No|No|Non|Nein|No|Não|いいえ|否|아니요|Нет
 RecLog è gratuito. Se ti fa risparmiare tempo, puoi sostenerlo.|RecLog is free. If it saves you time, you can support it.|RecLog est gratuit. S’il vous fait gagner du temps, vous pouvez le soutenir.|RecLog ist kostenlos. Wenn es dir Zeit spart, kannst du es unterstützen.|RecLog es gratis. Si te ahorra tiempo, puedes apoyarlo.|O RecLog é gratuito. Se ele poupa seu tempo, você pode apoiar.|RecLogは無料です。時間の節約に役立ったら、ぜひ応援してください。|RecLog 是免费的。如果它帮你节省了时间，欢迎支持。|RecLog는 무료입니다. 시간을 아껴 드렸다면 후원해 주세요.|RecLog бесплатен. Если он экономит вам время, можете его поддержать.
-☕ Offrimi un caffè su Ko-fi|☕ Buy me a coffee on Ko-fi|☕ Offrez-moi un café sur Ko-fi|☕ Spendier mir einen Kaffee auf Ko-fi|☕ Invítame a un café en Ko-fi|☕ Me pague um café no Ko-fi|☕ Ko-fiでコーヒーをおごる|☕ 在 Ko-fi 请我喝杯咖啡|☕ Ko-fi에서 커피 한 잔 사 주기|☕ Угостить кофе на Ko-fi
+Offrimi un caffè su Ko-fi|Buy me a coffee on Ko-fi|Offrez-moi un café sur Ko-fi|Spendier mir einen Kaffee auf Ko-fi|Invítame a un café en Ko-fi|Me pague um café no Ko-fi|Ko-fiでコーヒーをおごる|在 Ko-fi 请我喝杯咖啡|Ko-fi에서 커피 한 잔 사 주기|Угостить кофе на Ko-fi
 voci: {n}|entries: {n}|entrées : {n}|Einträge: {n}|entradas: {n}|entradas: {n}|{n}件|{n} 条|항목 {n}개|записей: {n}
 `.trim().split('\n').forEach((line) => { const [it, ...rest] = line.split('|'); I18N[it] = rest; });
 
