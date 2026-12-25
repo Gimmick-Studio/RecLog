@@ -472,6 +472,8 @@ async function walk(entry, path, out) {
   }
 }
 $('#offset').oninput = match;
+$('#rename').value = store.get('rename', 'add');
+$('#rename').onchange = () => store.set('rename', $('#rename').value);
 const drop = $('#drop');
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', async (e) => {
@@ -506,9 +508,12 @@ $('#write').onclick = async () => {
       const wav = /\.wav$/i.test(it.file.name);
       const blob = await (wav ? Meta.writeWav : Meta.writeMp3)(it.file, e);
       const [, stem, ext] = it.file.name.match(/^(.*)(\.[^.]+)$/);
-      const title = $('#rename').checked ? '_' + e.title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 60) + (e.take ? `_T${String(e.take).padStart(2, '0')}` : '') : '';
+      const mode = $('#rename').value;
+      const title = e.title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().replace(/^\.+/, '').slice(0, 60) || 'senza titolo';
+      const take = e.take ? `_T${String(e.take).padStart(2, '0')}` : '';
+      const base = mode === 'replace' ? title + take : mode === 'add' ? `${stem}_${title}${take}` : stem;
       // Non sovrascrivere mai file esistenti, nemmeno gli originali.
-      let name = stem + title + ext;
+      let name = base + ext;
       let out = dir;
       if (out) for (const part of it.path.split('/').filter(Boolean)) out = await out.getDirectoryHandle(part, { create: true });
       const key = () => (it.path + name).toLowerCase();
@@ -516,7 +521,7 @@ $('#write').onclick = async () => {
         let exists = used.has(key()) || name.toLowerCase() === it.file.name.toLowerCase();
         if (!exists && out) { try { await out.getFileHandle(name); exists = true; } catch (err) { if (err.name !== 'NotFoundError') throw err; } }
         if (!exists) break;
-        name = `${stem}${title}_meta${i}${ext}`;
+        name = mode === 'replace' ? `${base}_${i + 1}${ext}` : `${base}_meta${i}${ext}`;
       }
       used.add(key());
       if (out) {

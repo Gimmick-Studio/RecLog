@@ -104,7 +104,7 @@
   </div>
   <label>Correzione orologio registratore (minuti)<input type="number" id="offset" value="0" step="1"></label>
   <p class="hint">Se il registratore è avanti di 3 minuti rispetto al telefono, scrivi -3.</p>
-  <label class="check"><input type="checkbox" id="rename" checked> Aggiungi il titolo al nome del file</label>
+  <label>Nome delle copie<select id="rename"><option value="add">Nome originale + titolo</option><option value="replace">Solo il titolo (sostituisce il nome)</option><option value="keep">Nome originale</option></select></label>
   <ul id="matches"></ul>
   <button id="write" class="primary" hidden>Scrivi i metadati</button>
   <p id="result" role="status"></p>
