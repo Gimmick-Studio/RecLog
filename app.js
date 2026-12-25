@@ -362,27 +362,83 @@ function show(id) {
   for (const s of ['new', 'log', 'files']) $('#' + s).hidden = s !== id;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === id));
 }
-/* Swipe a sinistra o a destra per cambiare scheda. */
+/* Swipe: la scheda segue il dito e quella accanto entra insieme. */
 const TABS = ['new', 'log', 'files'];
-let swipe = null;
+const GAP = 16;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let swipe = null, sliding = false;
+const place = (node, x, ms) => {
+  node.style.transition = ms ? `transform ${ms}ms cubic-bezier(.22,.8,.3,1)` : 'none';
+  node.style.transform = `translate3d(${x}px,0,0)`;
+};
+function unstyle(node) { node.removeAttribute('style'); node.classList.remove('peek'); }
+// Prepara la scheda vicina, accanto a quella aperta.
+function peek(s, side) {
+  if (s.side === side) return;
+  if (s.next) { s.next.hidden = true; unstyle(s.next); }
+  s.side = side;
+  const id = TABS[s.index + side];
+  s.next = id ? $('#' + id) : null;
+  if (!s.next) return;
+  const top = s.page.offsetTop + Math.max(0, -s.page.getBoundingClientRect().top);
+  Object.assign(s.next.style, { top: `${top}px`, left: `${s.page.offsetLeft}px`, width: `${s.page.offsetWidth}px` });
+  s.next.classList.add('peek');
+  s.next.hidden = false;
+}
 document.addEventListener('touchstart', (e) => {
+  if (sliding) return;
+  if (swipe) { finish(false); return; } // secondo dito
   const t = e.touches[0];
   // Non nel campo in cui si sta scrivendo (lì il dito sposta il cursore), né con un pop-up aperto.
-  const busy = e.touches.length > 1 || $('#confirmwipe').open || (e.target === document.activeElement && e.target.matches('input, textarea, select'));
-  swipe = busy ? null : { x: t.clientX, y: t.clientY, at: Date.now() };
+  if (e.touches.length > 1 || $('#confirmwipe').open || (e.target === document.activeElement && e.target.matches('input, textarea, select'))) return;
+  const index = TABS.findIndex((id) => !$('#' + id).hidden);
+  swipe = { x: t.clientX, y: t.clientY, dx: 0, index, page: $('#' + TABS[index]), side: 0, next: null, locked: false, trail: [] };
 }, { passive: true });
-document.addEventListener('touchcancel', () => { swipe = null; });
-document.addEventListener('touchend', (e) => {
-  if (!swipe) return;
-  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, time = Date.now() - swipe.at;
+document.addEventListener('touchmove', (e) => {
+  const s = swipe;
+  if (!s) return;
+  const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if (!s.locked) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    if (Math.abs(dx) < 1.3 * Math.abs(dy)) { swipe = null; return; } // sta scorrendo in verticale
+    s.locked = true;
+    document.activeElement?.blur();
+  }
+  s.dx = dx;
+  s.trail = [...s.trail.slice(-4), { x: t.clientX, at: e.timeStamp }];
+  peek(s, dx < 0 ? 1 : -1);
+  const x = s.next ? dx : dx / 4; // ai due estremi oppone resistenza
+  place(s.page, x);
+  if (s.next) place(s.next, x + s.side * (s.page.offsetWidth + GAP));
+}, { passive: true });
+function finish(go) {
+  const s = swipe;
   swipe = null;
-  if (time > 700 || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-  const next = TABS[TABS.findIndex((id) => !$('#' + id).hidden) + (dx < 0 ? 1 : -1)];
-  if (!next) return;
-  document.activeElement?.blur();
-  show(next);
-  window.scrollTo(0, 0);
+  if (!s?.locked) return;
+  const width = s.page.offsetWidth + GAP, turn = go && !!s.next, ms = still.matches ? 0 : 240;
+  const done = () => {
+    sliding = false;
+    unstyle(s.page);
+    if (s.next) { unstyle(s.next); s.next.hidden = true; }
+    if (turn) { show(TABS[s.index + s.side]); window.scrollTo(0, 0); }
+  };
+  if (!ms) return done();
+  sliding = true;
+  place(s.page, turn ? -s.side * width : 0, ms);
+  if (s.next) place(s.next, turn ? 0 : s.side * width, ms);
+  setTimeout(done, ms);
+}
+document.addEventListener('touchend', (e) => {
+  const s = swipe;
+  if (!s?.locked) { swipe = null; return; }
+  // Basta un quarto di schermo, oppure un colpetto veloce nella stessa direzione.
+  const first = s.trail.find((p) => e.timeStamp - p.at < 120), last = s.trail.at(-1);
+  const speed = first && last.at > first.at ? (last.x - first.x) / (last.at - first.at) : 0;
+  const far = Math.abs(s.dx) > s.page.offsetWidth / 4, flick = Math.abs(s.dx) > 30 && Math.abs(speed) > 0.35;
+  const back = Math.abs(speed) > 0.35 && Math.sign(speed) !== Math.sign(s.dx); // ci ha ripensato
+  finish((far || flick) && !back);
 }, { passive: true });
+document.addEventListener('touchcancel', () => finish(false));
 document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => show(b.dataset.tab)));
 
 function download(blob, name) {
