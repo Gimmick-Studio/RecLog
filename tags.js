@@ -26,8 +26,12 @@ function ucsTags(id) {
   return [e.cat, e.sub === 'misc' ? '' : e.sub, ...EXTRA.filter(([re]) => re.test(id)).flatMap(([, t]) => t)].filter(Boolean);
 }
 
-function conceptTags(text) {
-  const words = wordsOf(text);
+// Nei commenti si scrivono frasi: queste parole non indicano un suono.
+const FILLER = new Set('passa passano passare sente sentono sentire sentiva senti lontananza lontano lontani sottofondo parte parti leggera leggero leggeri leggere seconda secondo secondi prima primo ottima ottimo buona buono bene male registrato registrata rifare fare fatto ogni altro altra altri altre anche ancora ci si sono era poi ma se tutto tutta tutti tutte qualche alcuni alcune molti molte circa inizio fine minuto minuti volume microfono problema attenzione ogni volta verso dopo senza solo abbastanza troppo davvero qui li zona'.split(' '));
+
+// comment = true per il testo libero delle note.
+function conceptTags(text, comment) {
+  const words = wordsOf(text).filter((w) => !comment || !FILLER.has(w));
   const stems = words.map(stem);
   const has = (p) => p.every((s) => stems.includes(s));
   const out = [];

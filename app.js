@@ -15,7 +15,7 @@ const SKIP = new Set('dell all nell sull dall quell quest il lo la i gli le un u
 // Ogni parola significativa del titolo diventa un tag (l', dell' ecc. vengono tolti).
 const titleWords = (title) => (title.toLowerCase().match(/\p{L}{3,}/gu) || []).filter((w) => !SKIP.has(w));
 function autoTags() {
-  const tags = conceptTags(`${F.title.value} ${F.notes.value}`);
+  const tags = [...conceptTags(F.title.value), ...conceptTags(F.notes.value, true)];
   if (F.when.value) {
     const d = new Date(F.when.value), h = d.getHours();
     tags.push(h < 6 ? 'notte' : h < 12 ? 'mattina' : h < 18 ? 'pomeriggio' : h < 22 ? 'sera' : 'notte');
@@ -174,6 +174,8 @@ function nextTake() {
 }
 F.title.addEventListener('change', () => { delete form.dataset.ai; nextTake(); refreshTags(); aiTags(); });
 F.notes.addEventListener('change', () => { refreshTags(); aiTags(); });
+let typing = 0; // i tag delle note compaiono mentre si scrive
+F.notes.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(refreshTags, 500); });
 F.when.addEventListener('change', refreshTags);
 
 /* Posizione */
