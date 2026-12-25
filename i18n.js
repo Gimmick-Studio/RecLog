@@ -176,6 +176,11 @@ Collegare questo dispositivo al codice {n}? Le voci di questo log verranno unite
 Link copiato.|Link copied.|Lien copié.|Link kopiert.|Enlace copiado.|Link copiado.|リンクをコピーしました。|链接已复制。|링크를 복사했습니다.|Ссылка скопирована.
 Copia il link:|Copy the link:|Copiez le lien :|Link kopieren:|Copia el enlace:|Copie o link:|リンクをコピー：|请复制链接：|링크를 복사하세요:|Скопируйте ссылку:
 Scollegare questo dispositivo? Il log resta qui.|Unlink this device? The log stays here.|Déconnecter cet appareil ? Le journal reste ici.|Dieses Gerät trennen? Das Log bleibt hier.|¿Desvincular este dispositivo? El registro se queda aquí.|Desconectar este dispositivo? O registro continua aqui.|この端末の連携を解除しますか？ログは端末に残ります。|断开此设备？记录仍保留在本机。|이 기기의 연결을 해제할까요? 로그는 남습니다.|Отвязать это устройство? Журнал останется здесь.
+Cancella il log|Delete the log|Effacer le journal|Log löschen|Borrar el registro|Apagar o registro|ログを削除|清空记录|로그 삭제|Удалить журнал
+Sei sicuro di voler cancellare tutto il log?|Are you sure you want to delete the whole log?|Voulez-vous vraiment effacer tout le journal ?|Wirklich das ganze Log löschen?|¿Seguro que quieres borrar todo el registro?|Tem certeza de que quer apagar todo o registro?|ログをすべて削除してもよろしいですか？|确定要删除全部记录吗？|전체 로그를 삭제할까요?|Точно удалить весь журнал?
+Le voci verranno cancellate anche dagli altri dispositivi collegati.|The entries will also be deleted from the other linked devices.|Les entrées seront aussi effacées des autres appareils reliés.|Die Einträge werden auch auf den anderen verbundenen Geräten gelöscht.|Las entradas también se borrarán de los demás dispositivos conectados.|As entradas também serão apagadas dos outros dispositivos conectados.|連携している他の端末からも削除されます。|其他已连接设备上的条目也会被删除。|연결된 다른 기기에서도 삭제됩니다.|Записи удалятся и на других связанных устройствах.
+Sì|Yes|Oui|Ja|Sí|Sim|はい|是|예|Да
+No|No|Non|Nein|No|Não|いいえ|否|아니요|Нет
 voci: {n}|entries: {n}|entrées : {n}|Einträge: {n}|entradas: {n}|entradas: {n}|{n}件|{n} 条|항목 {n}개|записей: {n}
 `.trim().split('\n').forEach((line) => { const [it, ...rest] = line.split('|'); I18N[it] = rest; });
 

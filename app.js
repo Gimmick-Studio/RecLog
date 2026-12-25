@@ -343,7 +343,21 @@ function render() {
     return li;
   }));
   if (!log.length) list.append(el('li', T('Il log è vuoto.')));
+  $('#wipe').disabled = !log.length;
 }
+$('#wipe').onclick = () => {
+  const dialog = $('#confirmwipe');
+  $('#wipesync').hidden = !Sync.linked();
+  dialog.returnValue = ''; // chiudendo con Esc non si cancella
+  dialog.showModal();
+};
+$('#confirmwipe').onclose = () => {
+  if ($('#confirmwipe').returnValue !== 'yes') return;
+  log.forEach((e) => Sync.removed(e));
+  log = []; editing = null;
+  store.set('reclog', log);
+  render(); if (files.length) match();
+};
 function show(id) {
   for (const s of ['new', 'log', 'files']) $('#' + s).hidden = s !== id;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === id));

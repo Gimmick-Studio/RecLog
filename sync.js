@@ -148,6 +148,7 @@ const Sync = (() => {
 
   return {
     schedule,
+    linked: () => !!st.code,
     // Segna una voce come eliminata (con una data successiva all'ultima modifica).
     removed(e) {
       if (!st.code) return;

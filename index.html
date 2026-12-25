@@ -89,6 +89,15 @@
     <label class="btn">Importa CSV o JSON<input type="file" id="import" accept=".csv,.json" hidden></label>
   </div>
   <ul id="list"></ul>
+  <button type="button" id="wipe">Cancella il log</button>
+  <dialog id="confirmwipe">
+    <p>Sei sicuro di voler cancellare tutto il log?</p>
+    <p id="wipesync" class="hint" hidden>Le voci verranno cancellate anche dagli altri dispositivi collegati.</p>
+    <form method="dialog" class="row">
+      <button value="yes" class="primary">Sì</button>
+      <button value="no" autofocus>No</button>
+    </form>
+  </dialog>
 </section>
 
 <section id="files" hidden>
