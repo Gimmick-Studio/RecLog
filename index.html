@@ -25,6 +25,7 @@
   <p id="status" role="status">Avvia il registratore, poi premi il microfono.</p>
   <form id="form">
     <label>Titolo<input name="title" placeholder="Scrivi o detta" required></label>
+    <label>Take<input name="take" type="number" min="1" inputmode="numeric" value="1"></label>
     <div class="field">Tag<div class="chips"><input name="tags" hidden><input class="add" aria-label="Aggiungi tag" placeholder="Scrivi + Invio" enterkeyhint="done"></div></div>
     <div class="field">Categorie<div class="chips"><input name="category" hidden><input class="add" aria-label="Aggiungi categoria" placeholder="Scrivi + Invio" enterkeyhint="done" list="cats"></div></div>
     <datalist id="cats"><option>Ambiente<option>Natura<option>Animali<option>Veicoli<option>Voci<option>Folla<option>Foley<option>Musica<option>Effetti</datalist>

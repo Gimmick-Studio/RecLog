@@ -34,7 +34,7 @@
   }
 
   const chunk = (id, body) => [enc.encode(id), le32(body.length), body, ...(body.length % 2 ? [new Uint8Array(1)] : [])];
-  const description = (e) => [e.title, e.notes, e.place, (e.tags || []).join(', ')].filter(Boolean).join(' | ');
+  const description = (e) => [e.title, e.take && `take ${e.take}`, e.notes, e.place, (e.tags || []).join(', ')].filter(Boolean).join(' | ');
 
   function bext(e, old) {
     // Se esiste già un bext si conservano timecode, UMID, loudness e cronologia.
@@ -55,10 +55,11 @@
       tag('DESIGNER', e.author) + tag('MICROPHONE', e.device);
     const aswg = tag('fxName', e.title) + tag('category', e.category) + tag('library', 'RecLog') + tag('notes', e.notes) +
       tag('originator', e.author) + tag('recordingLoc', e.place);
-    const mine = `<NOTE>${xml(description(e))}</NOTE><USER>${user}</USER><ASWG>${aswg}</ASWG>` +
+    const take = e.take ? `<TAKE>${xml(e.take)}</TAKE>` : '';
+    const mine = take + `<NOTE>${xml(description(e))}</NOTE><USER>${user}</USER><ASWG>${aswg}</ASWG>` +
       (gps(e) ? `<LOCATION><LOCATION_NAME>${xml(e.place)}</LOCATION_NAME><LOCATION_GPS>${xml(gps(e))}</LOCATION_GPS></LOCATION>` : '');
     if (old && old.includes('</BWFXML>')) {
-      const kept = old.replace(/\0+$/, '').replace(/<(NOTE|USER|ASWG|LOCATION)>[\s\S]*?<\/\1>|<(NOTE|USER|ASWG|LOCATION)\s*\/>/g, '');
+      const kept = old.replace(/\0+$/, '').replace(/<(TAKE|NOTE|USER|ASWG|LOCATION)>[\s\S]*?<\/\1>|<(TAKE|NOTE|USER|ASWG|LOCATION)\s*\/>/g, '');
       return enc.encode(kept.replace('</BWFXML>', () => mine + '</BWFXML>'));
     }
     return enc.encode(`<?xml version="1.0" encoding="UTF-8"?><BWFXML><IXML_VERSION>1.61</IXML_VERSION>${mine}</BWFXML>`);
@@ -133,7 +134,7 @@
     const frames = join(...kept,
       ...text('TIT2', e.title), ...text('TPE1', e.author), ...text('TCON', e.category), ...text('TYER', e.when.slice(0, 4)),
       frame('COMM', join(ONE, enc.encode('ita'), utf16(''), NUL, utf16(description(e)))),
-      ...txxx('Keywords', tags), ...txxx('Location', e.place), ...txxx('GPS', gps(e)), ...txxx('RecordingDate', e.when));
+      ...txxx('Take', String(e.take || '')), ...txxx('Keywords', tags), ...txxx('Location', e.place), ...txxx('GPS', gps(e)), ...txxx('RecordingDate', e.when));
     const head = new Uint8Array(10);
     head.set(enc.encode('ID3')); head[3] = 3;
     for (let i = 0; i < 4; i++) head[6 + i] = (frames.length >> (7 * (3 - i))) & 127;

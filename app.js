@@ -11,6 +11,9 @@ const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 const say = (t) => { $('#status').textContent = t; };
 
 /* Tag automatici */
+const SKIP = new Set('il lo la i gli le un uno una di a da in con su per tra fra del dello della dei degli delle al allo alla ai agli alle dal dalla dai dalle nel nello nella nei negli nelle sul sulla sui sulle col e ed o che non più molto poco vicino sotto sopra dentro fuori mentre quando come take prova'.split(' '));
+// Ogni parola significativa del titolo diventa un tag (l', dell' ecc. vengono tolti).
+const titleWords = (title) => (title.toLowerCase().match(/\p{L}{3,}/gu) || []).filter((w) => !SKIP.has(w));
 const WORDS = {
   uccelli: /uccell|gabbian|piccion|cinguett|passer/, mare: /mare|onde|spiaggia|porto|lido/, pioggia: /piogg|temporal|tuon/,
   vento: /vento|raffic/, traffico: /traffico|auto\b|macchin|strada|clacson|moto/, treno: /treno|stazione|metro|binari|cumana|funicolare/,
@@ -20,14 +23,15 @@ const WORDS = {
 };
 function autoTags() {
   const t = `${F.title.value} ${F.notes.value}`.toLowerCase();
-  const tags = Object.keys(WORDS).filter((k) => new RegExp('(?<![a-zà-ù])(?:' + WORDS[k].source + ')').test(t));
+  const tags = titleWords(F.title.value);
+  tags.push(...Object.keys(WORDS).filter((k) => new RegExp('(?<![a-zà-ù])(?:' + WORDS[k].source + ')').test(t)));
   if (F.when.value) {
     const d = new Date(F.when.value), h = d.getHours();
     tags.push(h < 6 ? 'notte' : h < 12 ? 'mattina' : h < 18 ? 'pomeriggio' : h < 22 ? 'sera' : 'notte');
     tags.push(['inverno', 'primavera', 'estate', 'autunno'][Math.floor(((d.getMonth() + 1) % 12) / 3)]);
   }
   if (form.dataset.city) tags.push(form.dataset.city.toLowerCase());
-  return tags;
+  return [...new Set(tags)];
 }
 const splitTags = (s) => [...new Set(s.split(/[,;]/).map((x) => x.trim()).filter(Boolean))];
 let added = [];
@@ -96,7 +100,12 @@ function refreshTags() {
   F.tags.value = [...manual, ...added].join(', ');
   drawChips();
 }
-F.title.addEventListener('change', refreshTags);
+function nextTake() {
+  if (editing) return;
+  const name = F.title.value.trim().toLowerCase();
+  F.take.value = 1 + Math.max(0, ...log.filter((e) => e.title.trim().toLowerCase() === name).map((e) => Number(e.take) || 0));
+}
+F.title.addEventListener('change', () => { nextTake(); refreshTags(); });
 F.notes.addEventListener('change', refreshTags);
 F.when.addEventListener('change', refreshTags);
 
@@ -156,7 +165,7 @@ $('#mic').addEventListener('click', () => {
   rec.onerror = (e) => say(e.error === 'network' ? 'La trascrizione richiede la rete. Scrivi il titolo.' : 'Trascrizione non riuscita (' + e.error + ').');
   rec.onend = () => {
     rec = null; $('#mic').classList.remove('live'); $('#mic').textContent = '🎙 Dì il nome';
-    if (F.title.value) { refreshTags(); say('Controlla e salva.'); }
+    if (F.title.value) { nextTake(); refreshTags(); say('Controlla e salva.'); }
   };
   rec.start();
   $('#mic').classList.add('live'); $('#mic').textContent = '● Ti ascolto…';
@@ -184,14 +193,14 @@ function render() {
   const list = $('#list');
   list.replaceChildren(...log.map((e) => {
     const li = el('li');
-    li.append(el('b', e.title), el('br'), el('small', [e.when.replace('T', ' '), e.device, e.fileNo && `file n. ${e.fileNo}`, e.category, e.place, e.lat && `${e.lat}, ${e.lon}`].filter(Boolean).join(' · ')),
+    li.append(el('b', e.title), el('br'), el('small', [e.when.replace('T', ' '), e.device, e.take && `take ${e.take}`, e.fileNo && `file n. ${e.fileNo}`, e.category, e.place, e.lat && `${e.lat}, ${e.lon}`].filter(Boolean).join(' · ')),
       el('div'), el('div', e.notes));
     li.children[3].append(...e.tags.map(chip));
     const row = el('div', '', 'row');
     const ed = el('button', 'Modifica'), del = el('button', 'Elimina');
     ed.onclick = () => {
       session++; editing = e.id; added = []; dismissed.clear(); delete form.dataset.city; form.dataset.started = '1';
-      for (const k of ['title', 'category', 'notes', 'place', 'lat', 'lon', 'when', 'device', 'author']) F[k].value = e[k] ?? '';
+      for (const k of ['title', 'take', 'category', 'notes', 'place', 'lat', 'lon', 'when', 'device', 'author']) F[k].value = e[k] ?? '';
       F.tags.value = e.tags.join(', ');
       F.fileNo.value = e.fileNo || '';
       F.naming.value = e.fileNo ? 'number' : 'date';
@@ -216,7 +225,7 @@ function download(blob, name) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-const COLS = ['id', 'title', 'when', 'tags', 'category', 'notes', 'place', 'lat', 'lon', 'device', 'author', 'fileNo'];
+const COLS = ['id', 'title', 'when', 'tags', 'category', 'notes', 'place', 'lat', 'lon', 'device', 'author', 'fileNo', 'take'];
 $('#csv').onclick = () => {
   const cell = (v) => {
     let s = String(v ?? '');
@@ -319,7 +328,7 @@ function match() {
     if (it.error) { li.append(el('small', it.error)); return li; }
     li.append(el('small', `Inizio: ${it.start.toLocaleString('it-IT')}${it.guess ? ' (stimato, controlla)' : ''}`));
     const sel = el('select');
-    sel.append(new Option('— non scrivere —', ''), ...log.map((e) => new Option(`${e.title} · ${e.when.slice(0, 16).replace('T', ' ')}`, e.id)));
+    sel.append(new Option('— non scrivere —', ''), ...log.map((e) => new Option(`${e.title}${e.take ? ` T${e.take}` : ''} · ${e.when.slice(0, 16).replace('T', ' ')}`, e.id)));
     sel.value = it.entry;
     sel.onchange = () => { it.entry = sel.value; it.manual = true; };
     li.append(sel);
@@ -385,7 +394,7 @@ $('#write').onclick = async () => {
       const wav = /\.wav$/i.test(it.file.name);
       const blob = await (wav ? Meta.writeWav : Meta.writeMp3)(it.file, e);
       const [, stem, ext] = it.file.name.match(/^(.*)(\.[^.]+)$/);
-      const title = $('#rename').checked ? '_' + e.title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 60) : '';
+      const title = $('#rename').checked ? '_' + e.title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 60) + (e.take ? `_T${String(e.take).padStart(2, '0')}` : '') : '';
       // Non sovrascrivere mai file esistenti, nemmeno gli originali.
       let name = stem + title + ext;
       let out = dir;
