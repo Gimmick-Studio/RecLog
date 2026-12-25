@@ -292,9 +292,11 @@ function bestEntry(start, duration, name) {
   }
   return best;
 }
+// Ogni elemento è { file, path }: path è la cartella relativa, con "/" finale.
 async function addFiles(list) {
-  for (const f of list) {
-    const item = { file: f, entry: '', error: '' };
+  for (const { file: f, path } of list) {
+    if (files.some((x) => x.path === path && x.file.name === f.name && x.file.size === f.size)) continue;
+    const item = { file: f, path, entry: '', error: '' };
     try {
       let info = {};
       if (/\.wav$/i.test(f.name)) info = await Meta.parseWav(f);
@@ -313,7 +315,7 @@ function match() {
   for (const it of files) if (!it.error && !it.manual) it.entry = bestEntry(new Date(+it.start + off), it.duration, it.file.name)?.id || '';
   $('#matches').replaceChildren(...files.map((it) => {
     const li = el('li');
-    li.append(el('b', it.file.name), el('br'));
+    li.append(el('b', it.path + it.file.name), el('br'));
     if (it.error) { li.append(el('small', it.error)); return li; }
     li.append(el('small', `Inizio: ${it.start.toLocaleString('it-IT')}${it.guess ? ' (stimato, controlla)' : ''}`));
     const sel = el('select');
@@ -325,11 +327,46 @@ function match() {
   }));
   $('#write').hidden = !files.some((f) => !f.error);
 }
-$('#audio').onchange = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
+// Dalle cartelle si prendono solo gli audio, saltando file nascosti e cestino dell'H2essential.
+const wanted = ({ file, path }) => /\.(wav|mp3)$/i.test(file.name) && !file.name.startsWith('.') && !/(^|\/)(\.[^/]*|TRASH)\//i.test(path);
+const fromInput = (input) => [...input.files].map((file) => ({ file, path: (file.webkitRelativePath || '').slice(0, -file.name.length) }));
+$('#audio').onchange = (e) => { addFiles(fromInput(e.target)); e.target.value = ''; };
+$('#folder').onchange = (e) => {
+  const found = fromInput(e.target).filter(wanted);
+  if (!found.length) $('#result').textContent = 'Nessun file WAV o MP3 nella cartella.';
+  addFiles(found); e.target.value = '';
+};
+$('#empty').onclick = () => { files = []; $('#result').textContent = ''; match(); };
+async function walk(entry, path, out) {
+  if (entry.isFile) {
+    const file = await new Promise((ok, ko) => entry.file(ok, ko));
+    if (!path || wanted({ file, path })) out.push({ file, path });
+    return;
+  }
+  const reader = entry.createReader();
+  for (;;) { // readEntries restituisce al massimo 100 voci per volta
+    const batch = await new Promise((ok, ko) => reader.readEntries(ok, ko));
+    if (!batch.length) break;
+    for (const child of batch) await walk(child, `${path}${entry.name}/`, out);
+  }
+}
 $('#offset').oninput = match;
 const drop = $('#drop');
 window.addEventListener('dragover', (e) => e.preventDefault());
-window.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files.length) { show('files'); addFiles([...e.dataTransfer.files]); } });
+window.addEventListener('drop', async (e) => {
+  e.preventDefault(); drop.classList.remove('over');
+  const { files: plain, items } = e.dataTransfer;
+  if (!plain.length) return;
+  // Le voci vanno lette subito, prima di qualsiasi await.
+  const entries = [...(items || [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  const flat = [...plain].map((file) => ({ file, path: '' }));
+  show('files');
+  if (!entries.length) return addFiles(flat);
+  const found = [];
+  try { for (const entry of entries) await walk(entry, '', found); }
+  catch { $('#result').textContent = 'Alcuni file della cartella non sono leggibili.'; }
+  addFiles(found);
+});
 drop.ondragover = () => drop.classList.add('over');
 drop.ondragleave = () => drop.classList.remove('over');
 
@@ -351,15 +388,18 @@ $('#write').onclick = async () => {
       const title = $('#rename').checked ? '_' + e.title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 60) : '';
       // Non sovrascrivere mai file esistenti, nemmeno gli originali.
       let name = stem + title + ext;
+      let out = dir;
+      if (out) for (const part of it.path.split('/').filter(Boolean)) out = await out.getDirectoryHandle(part, { create: true });
+      const key = () => (it.path + name).toLowerCase();
       for (let i = 1; ; i++) {
-        let exists = used.has(name.toLowerCase()) || name.toLowerCase() === it.file.name.toLowerCase();
-        if (!exists && dir) { try { await dir.getFileHandle(name); exists = true; } catch (err) { if (err.name !== 'NotFoundError') throw err; } }
+        let exists = used.has(key()) || name.toLowerCase() === it.file.name.toLowerCase();
+        if (!exists && out) { try { await out.getFileHandle(name); exists = true; } catch (err) { if (err.name !== 'NotFoundError') throw err; } }
         if (!exists) break;
         name = `${stem}${title}_meta${i}${ext}`;
       }
-      used.add(name.toLowerCase());
-      if (dir) {
-        const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      used.add(key());
+      if (out) {
+        const w = await (await out.getFileHandle(name, { create: true })).createWritable();
         await blob.stream().pipeTo(w);
       } else download(blob, name);
       done++;
