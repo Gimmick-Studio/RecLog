@@ -46,6 +46,12 @@ const CONCEPTS = [
   ['chitarra|piano|pianoforte|batteria|violino|mandolino|canto|musica|banda', 'musica, strumenti'],
   ['silenzio|room ?tone|ambiente', 'ambiente, room tone'],
   ['nott[ei]|notturn[oi]', 'notte, notturno'],
+  ['fabbr[oi]|incudine|forgia|saldatur[ae]', 'metallo, ferro, martello, officina, lavori, artigiano'],
+  ['falegnam[ei]|pialla|segheria', 'legno, sega, attrezzi, artigiano, officina'],
+  ['calzolaio|sart[oaie]|bottega', 'artigiano, interno, lavori'],
+  ['barbiere|parrucchier[ei]|forbici', 'forbici, voci, interno, locale'],
+  ['pescator[ei]|pescheria', 'mare, mercato, voci'],
+  ['contadin[oi]|trattor[ei]', 'campagna, motori, lavori'],
 ].map(([words, tags]) => [new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'iu'), tags.split(', ')]);
 
 function conceptTags(text) {
