@@ -33,9 +33,41 @@ const MODEL = 'gemini-3.5-flash-lite';
 let aiText = '';
 $('#key').value = store.get('geminiKey', '');
 $('#key').addEventListener('change', () => { store.set('geminiKey', $('#key').value.trim()); aiText = ''; aiTags(); });
+/* IA sul dispositivo: il modello sta in un worker per non bloccare la pagina. */
+let worker = null, asked = 0;
+function ai(text) {
+  if (!worker) {
+    worker = new Worker('ai-worker.js', { type: 'module' });
+    worker.onerror = () => { $('#localstate').textContent = 'Modello non disponibile: serve la rete al primo avvio.'; worker = null; };
+    worker.onmessage = ({ data }) => {
+      const state = $('#localstate');
+      if (data.type === 'progress') { state.textContent = `Scarico il modello: ${data.value}%`; return; }
+      if (data.type === 'error') { state.textContent = `Modello non disponibile (${data.message}).`; return; }
+      state.textContent = 'Modello pronto.';
+      if (data.type !== 'tags' || data.id !== asked || store.get('geminiKey', '')) return;
+      form.dataset.ai = JSON.stringify(data.tags);
+      refreshTags();
+    };
+  }
+  worker.postMessage({ id: ++asked, text });
+}
+$('#localai').checked = store.get('localAi', false);
+$('#localai').addEventListener('change', () => {
+  store.set('localAi', $('#localai').checked);
+  if (!$('#localai').checked) { worker?.terminate(); worker = null; $('#localstate').textContent = ''; return; }
+  $('#localstate').textContent = 'Preparo il modello…';
+  ai(F.title.value.trim());
+});
+if ($('#localai').checked) ai(''); // si prepara subito, così è pronto al primo titolo
+
 async function aiTags() {
   const key = store.get('geminiKey', ''), title = F.title.value.trim();
-  if (!key || !title) return;
+  if (!key) {
+    // Al modello locale basta il titolo (più le note): il luogo è già coperto dai tag di posizione.
+    if (title && store.get('localAi', false)) ai([title, F.notes.value.trim()].filter(Boolean).join('. '));
+    return;
+  }
+  if (!title) return;
   const text = JSON.stringify({ titolo: title, note: F.notes.value, luogo: form.dataset.geo || '' });
   if (text === aiText) return;
   aiText = text;
