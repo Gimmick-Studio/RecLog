@@ -11,7 +11,7 @@ const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 const say = (t) => { $('#status').textContent = t; };
 
 /* Tag automatici */
-const SKIP = new Set('il lo la i gli le un uno una di a da in con su per tra fra del dello della dei degli delle al allo alla ai agli alle dal dalla dai dalle nel nello nella nei negli nelle sul sulla sui sulle col e ed o che non più molto poco vicino sotto sopra dentro fuori mentre quando come take prova'.split(' '));
+const SKIP = new Set('dell all nell sull dall quell quest il lo la i gli le un uno una di a da in con su per tra fra del dello della dei degli delle al allo alla ai agli alle dal dalla dai dalle nel nello nella nei negli nelle sul sulla sui sulle col e ed o che non più molto poco vicino sotto sopra dentro fuori mentre quando come take prova'.split(' '));
 // Ogni parola significativa del titolo diventa un tag (l', dell' ecc. vengono tolti).
 const titleWords = (title) => (title.toLowerCase().match(/\p{L}{3,}/gu) || []).filter((w) => !SKIP.has(w));
 const WORDS = {
