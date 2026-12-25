@@ -14,17 +14,8 @@ const say = (t) => { $('#status').textContent = t; };
 const SKIP = new Set('dell all nell sull dall quell quest il lo la i gli le un uno una di a da in con su per tra fra del dello della dei degli delle al allo alla ai agli alle dal dalla dai dalle nel nello nella nei negli nelle sul sulla sui sulle col e ed o che non più molto poco vicino sotto sopra dentro fuori mentre quando come take prova'.split(' '));
 // Ogni parola significativa del titolo diventa un tag (l', dell' ecc. vengono tolti).
 const titleWords = (title) => (title.toLowerCase().match(/\p{L}{3,}/gu) || []).filter((w) => !SKIP.has(w));
-const WORDS = {
-  uccelli: /uccell|gabbian|piccion|cinguett|passer/, mare: /mare|onde|spiaggia|porto|lido/, pioggia: /piogg|temporal|tuon/,
-  vento: /vento|raffic/, traffico: /traffico|auto\b|macchin|strada|clacson|moto/, treno: /treno|stazione|metro|binari|cumana|funicolare/,
-  voci: /voc[ei]|parl|chiacchier|dialog/, folla: /folla|mercato|piazza|stadio|applaus/, acqua: /acqua|fontana|fiume|ruscello/,
-  interno: /interno|stanza|cucina|ufficio|bar\b|chiesa/, esterno: /esterno|strada|parco|bosco|spiaggia|piazza/,
-  passi: /pass[io]\b|camminat/, porta: /porta\b|porte\b/, campane: /campan/, fuochi: /fuoch|petard|botti/, cane: /can[ei]\b|abbai/, bosco: /bosco|forest|foglie/,
-};
 function autoTags() {
-  const t = `${F.title.value} ${F.notes.value}`.toLowerCase();
-  const tags = titleWords(F.title.value);
-  tags.push(...Object.keys(WORDS).filter((k) => new RegExp('(?<![a-zà-ù])(?:' + WORDS[k].source + ')').test(t)));
+  const tags = conceptTags(`${F.title.value} ${F.notes.value}`);
   if (F.when.value) {
     const d = new Date(F.when.value), h = d.getHours();
     tags.push(h < 6 ? 'notte' : h < 12 ? 'mattina' : h < 18 ? 'pomeriggio' : h < 22 ? 'sera' : 'notte');
