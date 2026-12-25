@@ -61,12 +61,12 @@ videogiochi ed effetti elettronici|elettronico, beep, effetti
 
 let ready;
 async function load() {
-  const embed = await pipeline('feature-extraction', 'Xenova/paraphrase-multilingual-MiniLM-L12-v2', {
+  const embed = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small', {
     dtype: 'q8',
     progress_callback: (p) => { if (p.status === 'progress' && p.file.endsWith('.onnx')) postMessage({ type: 'progress', value: Math.round(p.progress) }); },
   });
   const vectors = async (texts) => (await embed(texts, { pooling: 'mean', normalize: true })).tolist();
-  return { vectors, scenes: await vectors(SCENES.map((s) => s[0])) };
+  return { vectors, scenes: await vectors(SCENES.map((s) => `passage: ${s[0]}: ${s[1]}`)) };
 }
 
 onmessage = async ({ data }) => {
@@ -74,11 +74,11 @@ onmessage = async ({ data }) => {
     ready ||= load();
     const { vectors, scenes } = await ready;
     if (!data.text) return postMessage({ type: 'ready', id: data.id });
-    const [v] = await vectors([data.text]);
+    const [v] = await vectors([`query: ${data.text}`]);
     const ranked = scenes.map((s, i) => [s.reduce((sum, x, j) => sum + x * v[j], 0), i]).sort((a, b) => b[0] - a[0]);
     const best = ranked[0][0];
-    // Le scene vicine alla migliore; sotto la soglia minima non si inventa nulla.
-    const near = ranked.filter(([score]) => score >= 0.35 && score >= best - 0.08).slice(0, 2);
+    // e5 dà punteggi molto compressi: conta il distacco dalla scena migliore, non il valore assoluto.
+    const near = ranked.filter(([score]) => score >= 0.8 && score >= best - 0.012).slice(0, 2);
     const tags = [...new Set(near.flatMap(([, i]) => SCENES[i][1].split(', ')))].slice(0, 8);
     postMessage({ type: 'tags', id: data.id, tags, scores: ranked.slice(0, 3).map(([s, i]) => `${SCENES[i][0]} ${s.toFixed(2)}`) });
   } catch (err) {
