@@ -420,7 +420,11 @@ function finish(go) {
     sliding = false;
     unstyle(s.page);
     if (s.next) { unstyle(s.next); s.next.hidden = true; }
-    if (turn) { show(TABS[s.index + s.side]); window.scrollTo(0, 0); }
+    if (turn) {
+      // La scheda nuova resta esattamente dov'è arrivata: si risale solo fino all'intestazione.
+      const y = Math.min(window.scrollY, s.page.parentElement.offsetTop + s.page.offsetTop);
+      show(TABS[s.index + s.side]); window.scrollTo(0, y);
+    }
   };
   if (!ms) return done();
   sliding = true;
