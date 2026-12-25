@@ -172,10 +172,25 @@ function nextTake() {
   const name = F.title.value.trim().toLowerCase();
   F.take.value = 1 + Math.max(0, ...log.filter((e) => e.title.trim().toLowerCase() === name).map((e) => Number(e.take) || 0));
 }
-F.title.addEventListener('change', () => { delete form.dataset.ai; nextTake(); refreshTags(); aiTags(); });
-F.notes.addEventListener('change', () => { refreshTags(); aiTags(); });
-let typing = 0; // i tag delle note compaiono mentre si scrive
-F.notes.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(refreshTags, 500); });
+/* I tag si aggiornano da soli mentre si scrive; l'IA aspetta una pausa più lunga. */
+let typing = 0, pause = 0;
+function textChanged() {
+  clearTimeout(typing);
+  if (F.title.value.trim() !== (form.dataset.title || '')) {
+    form.dataset.title = F.title.value.trim();
+    delete form.dataset.ai; aiText = '';
+    nextTake();
+  }
+  refreshTags();
+}
+for (const field of [F.title, F.notes]) {
+  field.addEventListener('input', () => {
+    clearTimeout(typing); clearTimeout(pause);
+    typing = setTimeout(textChanged, 400);
+    pause = setTimeout(aiTags, 1500);
+  });
+  field.addEventListener('change', () => { clearTimeout(pause); textChanged(); aiTags(); });
+}
 F.when.addEventListener('change', refreshTags);
 
 /* Posizione */
@@ -240,7 +255,8 @@ function begin() {
   form.reset();
   added = [];
   dismissed.clear();
-  delete form.dataset.city; delete form.dataset.geo; delete form.dataset.ai; aiText = '';
+  delete form.dataset.city; delete form.dataset.geo; delete form.dataset.ai; delete form.dataset.title; aiText = '';
+  clearTimeout(typing); clearTimeout(pause);
   F.when.value = local(new Date());
   defaults();
   form.dataset.started = '1';
@@ -269,7 +285,7 @@ $('#mic').addEventListener('click', () => {
   rec.onerror = (e) => say(e.error === 'network' ? 'La trascrizione richiede la rete. Scrivi il titolo.' : 'Trascrizione non riuscita (' + e.error + ').');
   rec.onend = () => {
     rec = null; $('#mic').classList.remove('live'); $('#mic').textContent = '🎙 Dì il nome';
-    if (F.title.value) { delete form.dataset.ai; nextTake(); refreshTags(); say('Controlla e salva.'); aiTags(); }
+    if (F.title.value) { textChanged(); say('Controlla e salva.'); aiTags(); }
   };
   rec.start();
   $('#mic').classList.add('live'); $('#mic').textContent = '● Ti ascolto…';
@@ -313,7 +329,8 @@ function render() {
     const row = el('div', '', 'row');
     const ed = el('button', 'Modifica'), del = el('button', 'Elimina');
     ed.onclick = () => {
-      session++; editing = e.id; added = []; dismissed.clear(); delete form.dataset.city; delete form.dataset.geo; delete form.dataset.ai; aiText = ''; form.dataset.started = '1';
+      session++; editing = e.id; added = []; dismissed.clear(); delete form.dataset.city; delete form.dataset.geo; delete form.dataset.ai; delete form.dataset.title; aiText = ''; clearTimeout(typing); clearTimeout(pause); form.dataset.started = '1';
+      form.dataset.title = e.title.trim();
       for (const k of ['title', 'take', 'category', 'notes', 'place', 'lat', 'lon', 'when', 'device', 'author']) F[k].value = e[k] ?? '';
       F.tags.value = e.tags.join(', ');
       F.fileNo.value = e.fileNo || '';
