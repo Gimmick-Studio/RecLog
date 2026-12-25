@@ -143,21 +143,30 @@ for (const box of document.querySelectorAll('.chips')) {
 }
 
 /* Nome dei file sul registratore */
+// Come ogni registratore può nominare i file; il primo modo è quello proposto.
+const BOTH = ['date', 'number'];
+const DEVICES = {
+  'Zoom H2essential': ['date'], 'Zoom H2n': BOTH, 'Zoom H1essential': BOTH, 'Zoom H4essential': ['date'], 'Zoom H6studio': BOTH,
+  'Tascam DR-05XP': ['number'], 'Tascam DR-07XP': ['number'], 'Tascam DR-40XP': ['number'], 'Tascam Portacapture X6': ['number'],
+  'Roland R-07': ['number', 'date'], 'Sony PCM-A10': ['date'], 'Sony PCM-D10': ['date'], Altro: BOTH,
+};
+const modes = () => DEVICES[F.device.value] || BOTH;
 function showNaming() {
-  const h2n = F.device.value === 'Zoom H2n';
-  if (!h2n) F.naming.value = 'date'; // l'H2essential usa sempre data e ora
-  F.naming.options[1].disabled = !h2n;
+  if (!modes().includes(F.naming.value)) F.naming.value = modes()[0];
+  for (const o of F.naming.options) o.disabled = !modes().includes(o.value);
   const number = F.naming.value === 'number';
   $('#fileno').hidden = !number;
   if (!number) F.fileNo.value = '';
   else if (!F.fileNo.value && !editing) F.fileNo.value = store.get('nextNo', 1);
 }
-F.device.addEventListener('change', () => { if (F.device.value === 'Zoom H2n') F.naming.value = store.get('naming', 'date'); showNaming(); });
-F.naming.addEventListener('change', () => { store.set('naming', F.naming.value); showNaming(); });
+// La scelta viene ricordata per ogni registratore.
+const savedNaming = () => store.get('naming:' + F.device.value, F.device.value === 'Zoom H2n' ? store.get('naming', 'date') : modes()[0]);
+F.device.addEventListener('change', () => { F.naming.value = savedNaming(); showNaming(); });
+F.naming.addEventListener('change', () => { store.set('naming:' + F.device.value, F.naming.value); showNaming(); });
 function defaults() {
   F.device.value = store.get('device', 'Zoom H2essential');
   F.author.value = store.get('author', '');
-  F.naming.value = store.get('naming', 'date');
+  F.naming.value = savedNaming();
   showNaming(); drawChips();
 }
 function refreshTags() {
@@ -516,7 +525,9 @@ $('#import').onchange = async (ev) => {
 let files = [];
 function bestEntry(start, duration, name) {
   // Con i nomi numerati vale il numero; a parità, l'orario più vicino.
-  const no = Number(name.match(/^(?:ZOOM|SR)0*(\d+)/i)?.[1] || 0);
+  // ZOOM0001, SR…, R07_0001, TASCAM_0001, DR0000_0001 oppure data_numero (Tascam).
+  const found = name.match(/^(?:ZOOM|SR|R07_|TASCAM_|DR\d{4}_)0*(\d+)/i) || (!Meta.dateFromName(name) && name.match(/^\d{6}_(\d{4})(?!\d)/));
+  const no = Number(found?.[1] || 0);
   if (no) {
     const same = log.filter((e) => Number(e.fileNo) === no).sort((a, b) => Math.abs(new Date(a.when) - start) - Math.abs(new Date(b.when) - start));
     if (same.length) return same[0];
@@ -530,6 +541,13 @@ function bestEntry(start, duration, name) {
   }
   return best;
 }
+function shortDate(f, duration) {
+  const m = f.name.match(/^(\d\d)(\d\d)(\d\d)_(\d\d)(\d\d)(?!\d)/);
+  if (!m) return null;
+  const [, y, mo, d, h, mi] = m.map(Number);
+  const date = new Date(2000 + y, mo - 1, d, h, mi);
+  return Math.abs(date - (f.lastModified - (duration || 0) * 1000)) <= 180000 ? date : null;
+}
 // Ogni elemento è { file, path }: path è la cartella relativa, con "/" finale.
 async function addFiles(list) {
   for (const { file: f, path } of list) {
@@ -541,6 +559,8 @@ async function addFiles(list) {
       else if (!/\.mp3$/i.test(f.name)) throw new Error('Solo WAV o MP3');
       item.duration = info.duration;
       item.start = info.start || Meta.dateFromName(f.name);
+      // I Sony scrivono solo ore e minuti: il nome vale se concorda con l'ultima modifica del file.
+      if (!item.start) item.start = shortDate(f, info.duration);
       // Senza data nel file si usa l'ultima modifica, cioè circa la fine della registrazione.
       if (!item.start) { item.start = new Date(f.lastModified - (info.duration || 0) * 1000); item.guess = true; }
     } catch (e) { item.error = e.message; }
@@ -628,7 +648,9 @@ $('#write').onclick = async () => {
       const mode = $('#rename').value;
       const title = e.title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().replace(/^\.+/, '').slice(0, 60) || T('senza titolo');
       const take = e.take ? `_T${String(e.take).padStart(2, '0')}` : '';
-      const base = mode === 'replace' ? title + take : mode === 'add' ? `${stem}_${title}${take}` : stem;
+      // Le tracce della stessa ripresa restano riconoscibili anche sostituendo il nome.
+      const track = stem.match(/_(Mic|Tr\d|TrLR)(_\d{3})?$/i)?.[0] || stem.match(/^(?:TASCAM|\d{6})_\d{4}(_\d(?:-\d)?)$/i)?.[1] || '';
+      const base = mode === 'replace' ? title + take + track : mode === 'add' ? `${stem}_${title}${take}` : stem;
       // Non sovrascrivere mai file esistenti, nemmeno gli originali.
       let name = base + ext;
       let out = dir;
