@@ -362,6 +362,27 @@ function show(id) {
   for (const s of ['new', 'log', 'files']) $('#' + s).hidden = s !== id;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === id));
 }
+/* Swipe a sinistra o a destra per cambiare scheda. */
+const TABS = ['new', 'log', 'files'];
+let swipe = null;
+document.addEventListener('touchstart', (e) => {
+  const t = e.touches[0];
+  // Non nel campo in cui si sta scrivendo (lì il dito sposta il cursore), né con un pop-up aperto.
+  const busy = e.touches.length > 1 || $('#confirmwipe').open || (e.target === document.activeElement && e.target.matches('input, textarea, select'));
+  swipe = busy ? null : { x: t.clientX, y: t.clientY, at: Date.now() };
+}, { passive: true });
+document.addEventListener('touchcancel', () => { swipe = null; });
+document.addEventListener('touchend', (e) => {
+  if (!swipe) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, time = Date.now() - swipe.at;
+  swipe = null;
+  if (time > 700 || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+  const next = TABS[TABS.findIndex((id) => !$('#' + id).hidden) + (dx < 0 ? 1 : -1)];
+  if (!next) return;
+  document.activeElement?.blur();
+  show(next);
+  window.scrollTo(0, 0);
+}, { passive: true });
 document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => show(b.dataset.tab)));
 
 function download(blob, name) {

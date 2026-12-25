@@ -34,6 +34,7 @@ details{margin:16px 0}summary{cursor:pointer;padding:8px 0}a{color:var(--acc)}
 #syncbox>div>button{width:100%;margin-top:8px}
 #syncbox .grid>button{margin-top:0}
 @media print{#syncbox,#wipe{display:none}}
+body{touch-action:pan-y pinch-zoom;min-height:100vh}
 #wipe{display:block;width:100%;margin-top:16px;color:#ff5c4d;border-color:#ff5c4d}
 #wipe:disabled{opacity:.4;cursor:default}
 dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,90vw);text-align:center}
