@@ -37,6 +37,7 @@ function conceptTags(text) {
     const s = stems[i];
     if (Object.hasOwn(ALIAS, s)) {
       const [id, tags] = ALIAS[s];
+      strong = true;
       out.push(word, ...(tags ? tags.split(', ') : []), ...ucsTags(id));
       return;
     }
