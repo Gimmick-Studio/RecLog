@@ -145,10 +145,14 @@ for (const box of document.querySelectorAll('.chips')) {
 /* Nome dei file sul registratore */
 // Come ogni registratore può nominare i file; il primo modo è quello proposto.
 const BOTH = ['date', 'number'];
+const NUMBER_FIRST = ['number', 'date'];
 const DEVICES = {
-  'Zoom H2essential': ['date'], 'Zoom H2n': BOTH, 'Zoom H1essential': BOTH, 'Zoom H4essential': ['date'], 'Zoom H6studio': BOTH,
-  'Tascam DR-05XP': ['number'], 'Tascam DR-07XP': ['number'], 'Tascam DR-40XP': ['number'], 'Tascam Portacapture X6': ['number'],
-  'Roland R-07': ['number', 'date'], 'Sony PCM-A10': ['date'], 'Sony PCM-D10': ['date'], Altro: BOTH,
+  'Zoom H2essential': ['date'], 'Zoom H2n': BOTH, 'Zoom H1essential': BOTH, 'Zoom H1n': BOTH, 'Zoom H4essential': ['date'],
+  'Zoom H4n Pro': ['number'], 'Zoom H5': BOTH, 'Zoom H6': ['number'], 'Zoom H6studio': BOTH,
+  'Tascam DR-05X': ['number'], 'Tascam DR-05XP': ['number'], 'Tascam DR-07X': ['number'], 'Tascam DR-07XP': ['number'],
+  'Tascam DR-22WL': ['number'], 'Tascam DR-40X': ['number'], 'Tascam DR-40XP': ['number'], 'Tascam Portacapture X6': ['number'],
+  'Roland R-05': NUMBER_FIRST, 'Roland R-07': NUMBER_FIRST, 'Roland R-09HR': NUMBER_FIRST, 'Roland R-26': NUMBER_FIRST,
+  'Sony PCM-A10': ['date'], 'Sony PCM-D10': ['date'], 'Sony PCM-M10': ['number'], Altro: BOTH,
 };
 const modes = () => DEVICES[F.device.value] || BOTH;
 function showNaming() {
@@ -525,8 +529,8 @@ $('#import').onchange = async (ev) => {
 let files = [];
 function bestEntry(start, duration, name) {
   // Con i nomi numerati vale il numero; a parità, l'orario più vicino.
-  // ZOOM0001, SR…, R07_0001, TASCAM_0001, DR0000_0001 oppure data_numero (Tascam).
-  const found = name.match(/^(?:ZOOM|SR|R07_|TASCAM_|DR\d{4}_)0*(\d+)/i) || (!Meta.dateFromName(name) && name.match(/^\d{6}_(\d{4})(?!\d)/));
+  // ZOOM0001, SR…, STE-001, 4CH001, R07_0001, TASCAM_0001, DR0000_0001 oppure data + numero.
+  const found = name.match(/^(?:ZOOM|SR|STE-|4CH-?|R(?:05|07|09|26)_|TASCAM_|DR\d{4}_)0*(\d+)/i) || (!Meta.dateFromName(name) && name.match(/^\d{6}[_-](\d{2,4})(?!\d)/));
   const no = Number(found?.[1] || 0);
   if (no) {
     const same = log.filter((e) => Number(e.fileNo) === no).sort((a, b) => Math.abs(new Date(a.when) - start) - Math.abs(new Date(b.when) - start));
@@ -649,7 +653,9 @@ $('#write').onclick = async () => {
       const title = e.title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().replace(/^\.+/, '').slice(0, 60) || T('senza titolo');
       const take = e.take ? `_T${String(e.take).padStart(2, '0')}` : '';
       // Le tracce della stessa ripresa restano riconoscibili anche sostituendo il nome.
-      const track = stem.match(/_(Mic|Tr\d|TrLR)(_\d{3})?$/i)?.[0] || stem.match(/^(?:TASCAM|\d{6})_\d{4}(_\d(?:-\d)?)$/i)?.[1] || '';
+      const track = stem.match(/_(Mic|LR|TrLR|Tr\d{1,2}|BU|MN)([-_]\d{3,4})?$/i)?.[0]
+        || stem.match(/^(?:TASCAM|R26|\d{6})_\d{4}(_\d(?:-\d)?)$/i)?.[1]
+        || stem.match(/^4CH-?\d{3}([MI])$/i)?.[1]?.replace(/^/, '_') || '';
       const base = mode === 'replace' ? title + take + track : mode === 'add' ? `${stem}_${title}${take}` : stem;
       // Non sovrascrivere mai file esistenti, nemmeno gli originali.
       let name = base + ext;
