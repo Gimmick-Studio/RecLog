@@ -5,7 +5,7 @@ Sito statico: va servito in HTTPS (per esempio GitHub Pages). I log restano nel 
 
 ## Telefono e PC
 
-Nella scheda Log, "Collega telefono e PC" crea un codice (con QR). I due dispositivi, aperti insieme, si passano il log direttamente (WebRTC); online passa solo la richiesta di collegamento, cifrata. Se non si collegano, usare Esporta e Importa CSV o JSON.
+Nella scheda Log, "Collega telefono e PC" crea un codice (con QR). Le voci vengono sincronizzate cifrate tramite Firebase e restano online 3 giorni; sui dispositivi il log rimane intero. I file audio non vengono inviati.
 
 ## Lingue
 
