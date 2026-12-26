@@ -51,21 +51,19 @@
     const tags = (e.tags || []).join(', ');
     const tag = (n, v) => v ? `<${n}>${xml(v)}</${n}>` : '';
     const user = tag('DESCRIPTION', description(e)) + tag('TITLE', e.title) + tag('FXNAME', e.title) + tag('KEYWORDS', tags) +
-      tag('CATEGORY', e.category) + tag('LOCATION', e.place) + tag('NOTES', e.notes) + tag('GPS', gps(e)) +
+      tag('CATEGORY', e.category) + tag('LOCATION', e.place) + tag('NOTES', e.notes) +
       tag('DESIGNER', e.author) + tag('MICROPHONE', e.device);
     const aswg = tag('fxName', e.title) + tag('category', e.category) + tag('library', 'RecLog') + tag('notes', e.notes) +
       tag('originator', e.author) + tag('recordingLoc', e.place);
     const take = e.take ? `<TAKE>${xml(e.take)}</TAKE>` : '';
     const mine = take + `<NOTE>${xml(description(e))}</NOTE><USER>${user}</USER><ASWG>${aswg}</ASWG>` +
-      (gps(e) ? `<LOCATION><LOCATION_NAME>${xml(e.place)}</LOCATION_NAME><LOCATION_GPS>${xml(gps(e))}</LOCATION_GPS></LOCATION>` : '');
+      (e.place ? `<LOCATION><LOCATION_NAME>${xml(e.place)}</LOCATION_NAME></LOCATION>` : '');
     if (old && old.includes('</BWFXML>')) {
       const kept = old.replace(/\0+$/, '').replace(/<(TAKE|NOTE|USER|ASWG|LOCATION)>[\s\S]*?<\/\1>|<(TAKE|NOTE|USER|ASWG|LOCATION)\s*\/>/g, '');
       return enc.encode(kept.replace('</BWFXML>', () => mine + '</BWFXML>'));
     }
     return enc.encode(`<?xml version="1.0" encoding="UTF-8"?><BWFXML><IXML_VERSION>1.61</IXML_VERSION>${mine}</BWFXML>`);
   }
-
-  const gps = (e) => (e.lat !== '' && e.lon !== '' && e.lat != null && e.lon != null ? `${e.lat}, ${e.lon}` : '');
 
   function infoList(e) {
     const items = { INAM: e.title, IKEY: (e.tags || []).join('; '), ICMT: description(e), IGNR: e.category, IART: e.author, ICRD: e.when.slice(0, 10), ISFT: 'RecLog' };
@@ -134,7 +132,7 @@
     const frames = join(...kept,
       ...text('TIT2', e.title), ...text('TPE1', e.author), ...text('TCON', e.category), ...text('TYER', e.when.slice(0, 4)),
       frame('COMM', join(ONE, enc.encode({ it: 'ita', en: 'eng', fr: 'fra', de: 'deu', es: 'spa', pt: 'por', ja: 'jpn', zh: 'zho', ko: 'kor', ru: 'rus' }[typeof LANG === 'string' ? LANG : 'it']), utf16(''), NUL, utf16(description(e)))),
-      ...txxx('Take', String(e.take || '')), ...txxx('Keywords', tags), ...txxx('Location', e.place), ...txxx('GPS', gps(e)), ...txxx('RecordingDate', e.when));
+      ...txxx('Take', String(e.take || '')), ...txxx('Keywords', tags), ...txxx('Location', e.place), ...txxx('RecordingDate', e.when));
     const head = new Uint8Array(10);
     head.set(enc.encode('ID3')); head[3] = 3;
     for (let i = 0; i < 4; i++) head[6 + i] = (frames.length >> (7 * (3 - i))) & 127;

@@ -24,8 +24,6 @@ function autoTags() {
   if (form.dataset.ai) tags.push(...JSON.parse(form.dataset.ai));
   const learned = store.get('learned', {});
   tags.push(...titleWords(F.title.value).flatMap((w) => (Object.hasOwn(learned, w) ? learned[w] : [])));
-  if (form.dataset.geo) tags.push(...form.dataset.geo.split(','));
-  if (form.dataset.city) tags.push(form.dataset.city.toLowerCase());
   return [...new Set(tags)];
 }
 /* Tag con IA (facoltativa) */
@@ -59,7 +57,7 @@ $('#localai').addEventListener('change', () => {
 if ($('#localai').checked) ai(''); // si prepara subito, così è pronto al primo titolo
 
 function aiTags() {
-  // Al modello basta il titolo (più le note): il luogo è già coperto dai tag di posizione.
+  // Al modello basta il titolo (più le note): il luogo lo scrive la persona.
   const title = F.title.value.trim();
   if (title && store.get('localAi', false) && !conceptTags(`${title} ${F.notes.value}`).length) ai([title, F.notes.value.trim()].filter(Boolean).join('. '));
 }
@@ -170,82 +168,25 @@ for (const field of [F.title, F.notes]) {
 }
 F.when.addEventListener('change', refreshTags);
 
-/* Posizione */
-// Cosa c'è intorno (OpenStreetMap): [chiave, valori, raggio in metri, tag].
-const AROUND = [
-  ['natural', 'coastline|beach', 250, 'mare, costa'],
-  ['leisure', 'marina', 250, 'porto, barche'],
-  ['leisure', 'park|garden', 100, 'parco, natura'],
-  ['leisure', 'stadium', 250, 'stadio'],
-  ['natural', 'water', 120, 'acqua'],
-  ['natural', 'wood', 120, 'bosco, natura'],
-  ['landuse', 'forest', 120, 'bosco, natura'],
-  ['landuse', 'farmland', 150, 'campagna'],
-  ['landuse', 'industrial|construction', 150, 'industriale'],
-  ['landuse', 'residential', 50, 'zona residenziale'],
-  ['waterway', 'river|stream', 100, 'fiume, acqua'],
-  ['railway', 'rail|subway|tram|funicular|station|halt', 150, 'ferrovia, treno'],
-  ['highway', 'motorway|trunk|primary|secondary', 80, 'traffico, strada'],
-  ['highway', 'pedestrian|footway', 30, 'area pedonale'],
-  ['amenity', 'marketplace', 120, 'mercato, folla, voci'],
-  ['amenity', 'place_of_worship', 120, 'chiesa'],
-  ['amenity', 'school', 100, 'scuola, voci'],
-  ['amenity', 'bar|cafe|restaurant', 40, 'locali, voci'],
-  ['aeroway', 'aerodrome', 2000, 'aeroporto, aerei'],
-];
-async function nearbyTags(lat, lon) {
-  const query = `[out:json][timeout:15];${AROUND.map(([k, v, r]) => `nwr(around:${r},${lat},${lon})["${k}"~"^(${v})$"]->.a;.a out tags 1;`).join('')}`;
-  const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: query }) });
-  if (!res.ok) throw new Error(res.status);
-  const found = (await res.json()).elements.map((e) => e.tags || {});
-  return [...new Set(AROUND.filter(([k, v]) => found.some((t) => new RegExp(`^(${v})$`).test(t[k]))).flatMap((x) => x[3].split(', ').map((t) => T(t))))];
-}
 let session = 0;
-function locate() {
-  const mine = session;
-  if (!navigator.geolocation) return;
-  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-    if (mine !== session) return;
-    F.lat.value = coords.latitude.toFixed(5);
-    F.lon.value = coords.longitude.toFixed(5);
-    nearbyTags(F.lat.value, F.lon.value).then((tags) => {
-      if (mine !== session) return;
-      form.dataset.geo = tags.join(',');
-      refreshTags();
-      aiTags();
-    }).catch(() => say(T('Tag dal luogo non disponibili (serve la rete).')));
-    try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=${LOCALE}&lat=${F.lat.value}&lon=${F.lon.value}`);
-      const a = (await r.json()).address || {};
-      if (mine !== session) return;
-      const city = a.city || a.town || a.village || a.municipality || '';
-      if (!F.place.value) F.place.value = [a.road, a.suburb, city].filter(Boolean).join(', ');
-      form.dataset.city = city;
-      refreshTags();
-    } catch { say(T('Posizione presa; nome del luogo non disponibile senza rete.')); }
-  }, () => say(T('Posizione non disponibile: controlla il permesso.')), { enableHighAccuracy: true, timeout: 15000 });
-}
-
 function begin() {
   session++;
   editing = null;
   form.reset();
   added = [];
   dismissed.clear();
-  delete form.dataset.city; delete form.dataset.geo; delete form.dataset.ai; delete form.dataset.title;
+  delete form.dataset.ai; delete form.dataset.title;
   clearTimeout(typing); clearTimeout(pause);
   F.when.value = local(new Date());
   defaults();
   form.dataset.started = '1';
-  locate();
 }
 
-// Anche scrivendo a mano: al primo tocco si fissano ora e posizione.
+// Anche scrivendo a mano: al primo tocco si fissa l'ora.
 form.addEventListener('input', () => {
   if (form.dataset.started) return;
   form.dataset.started = '1';
   F.when.value = local(new Date());
-  locate();
 });
 
 /* Voce */
@@ -300,15 +241,15 @@ function render() {
   const list = $('#list');
   list.replaceChildren(...log.map((e) => {
     const li = el('li');
-    li.append(el('b', e.title), el('br'), el('small', [e.when.replace('T', ' '), e.device, e.take && `${T('take')} ${e.take}`, e.fileNo && T('file n. {n}', e.fileNo), e.category, e.place, e.lat && `${e.lat}, ${e.lon}`].filter(Boolean).join(' · ')),
+    li.append(el('b', e.title), el('br'), el('small', [e.when.replace('T', ' '), e.device, e.take && `${T('take')} ${e.take}`, e.fileNo && T('file n. {n}', e.fileNo), e.category, e.place].filter(Boolean).join(' · ')),
       el('div'), el('div', e.notes));
     li.children[3].append(...e.tags.map(chip));
     const row = el('div', '', 'row');
     const ed = el('button', T('Modifica')), del = el('button', T('Elimina'));
     ed.onclick = () => {
-      session++; editing = e.id; added = []; dismissed.clear(); delete form.dataset.city; delete form.dataset.geo; delete form.dataset.ai; delete form.dataset.title; clearTimeout(typing); clearTimeout(pause); form.dataset.started = '1';
+      session++; editing = e.id; added = []; dismissed.clear(); delete form.dataset.ai; delete form.dataset.title; clearTimeout(typing); clearTimeout(pause); form.dataset.started = '1';
       form.dataset.title = e.title.trim();
-      for (const k of ['title', 'take', 'category', 'notes', 'place', 'lat', 'lon', 'when', 'device', 'author']) F[k].value = e[k] ?? '';
+      for (const k of ['title', 'take', 'category', 'notes', 'place', 'when', 'device', 'author']) F[k].value = e[k] ?? '';
       F.tags.value = e.tags.join(', ');
       F.fileNo.value = e.fileNo || '';
       F.naming.value = e.fileNo ? 'number' : 'date';
@@ -428,7 +369,7 @@ function download(blob, name) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-const COLS = ['id', 'title', 'when', 'tags', 'category', 'notes', 'place', 'lat', 'lon', 'device', 'author', 'fileNo', 'take'];
+const COLS = ['id', 'title', 'when', 'tags', 'category', 'notes', 'place', 'device', 'author', 'fileNo', 'take'];
 $('#csv').onclick = () => {
   // Excel si aspetta ";" dove i decimali usano la virgola, "," altrove.
   const sep = (1.5).toLocaleString(LOCALE).includes(',') ? ';' : ',';
@@ -441,7 +382,6 @@ $('#csv').onclick = () => {
   download(new Blob(['\ufeff' + [COLS.join(sep), ...rows].join('\r\n')], { type: 'text/csv' }), 'reclog.csv');
 };
 $('#json').onclick = () => download(new Blob([JSON.stringify(log, null, 2)], { type: 'application/json' }), 'reclog.json');
-$('#print').onclick = () => window.print();
 
 function parseCsv(text) {
   text = text.replace(/^\ufeff/, '');
