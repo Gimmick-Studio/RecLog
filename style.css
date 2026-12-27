@@ -40,9 +40,9 @@ body{touch-action:pan-y pinch-zoom;min-height:100vh;min-height:100dvh}
 #log:not([hidden]),#files:not([hidden]){display:flex;flex-direction:column;min-height:calc(100vh - 100px);min-height:calc(100dvh - 100px);padding-bottom:16px}
 #log>.body,#files>.body{display:flow-root;flex:1 0 auto}
 .support{margin-top:32px;padding-top:12px;border-top:1px solid var(--line);text-align:center}
-.kofi{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;box-sizing:border-box;min-height:64px;padding:10px 16px;border-radius:14px;border:2px solid var(--acc);background:var(--card);color:var(--fg);font-weight:700;font-size:18px;text-decoration:none}
+.kofi{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;min-height:48px;padding:8px 14px;border-radius:12px;border:2px solid var(--acc);background:var(--card);color:var(--fg);font-weight:700;font-size:15px;text-decoration:none}
 /* La tazza rossa lampeggia come il tasto della registrazione. */
-.kofi svg{flex:none;color:var(--acc);animation:blink-cup 1.4s ease-in-out infinite}
+.kofi svg{flex:none;width:26px;height:26px;color:var(--acc);animation:blink-cup 1.4s ease-in-out infinite}
 @keyframes blink-cup{50%{opacity:.2}}
 @media (prefers-reduced-motion:reduce){.kofi svg{animation:none}}
 @media print{.support{display:none}}
